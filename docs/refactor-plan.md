@@ -176,7 +176,7 @@ The steps above are grouped by topic; do them in this order:
 
 Doing step 1 before steps 2 and 3 would move the commands twice and make the Opus work span two packages.
 
-Registration order after the first branch: StreamHistogram (in progress), then AtlasUtilities, then AtlasCLI. Each new package waits 3 days in General.
+Registration order after the first branch: StreamHistogram (registered 2026-11-29, 0.2.1), then AtlasUtilities, then AtlasCLI. Each new package waits 3 days in General.
 
 ## Steps 2 and 3 in detail
 

@@ -34,23 +34,20 @@ Everything the commands do is also available from Julia code; see
 
 ## Installation
 
-Both packages need Julia 1.11 or later. One dependency,
-[`StreamHistogram`](https://github.com/jonmjonm/StreamHistogram.jl), is not yet in the
-Julia General registry, so it is named by URL in `Project.toml`'s `[sources]` table.
-Installing straight from GitHub relies on Julia following that table, which Julia 1.13
-does; 1.11 and 1.12 are untested that way, so with those work from a clone. Once
-StreamHistogram is registered this restriction goes away.
+Both packages need Julia 1.11 or later.
 
 ### The library
 
-With Julia 1.13 or later, in the environment of your project:
+In the environment of your project:
 
 ```bash
 julia --project -e 'import Pkg; Pkg.add(url="https://github.com/jonmjonm/AtlasUtilities.jl")'
 ```
 
 From a clone: `julia --project=. -e 'using Pkg; Pkg.instantiate()'`. The library does
-not install CycleWalk; add it (`Pkg.add("CycleWalk")`) for the writer functions.
+not install CycleWalk; add it (`Pkg.add("CycleWalk")`) for the writer functions. To
+query the histograms it returns, add StreamHistogram from the General registry
+(`Pkg.add("StreamHistogram")`) and load it with `using StreamHistogram`.
 
 ### The `mapatlas` command
 
@@ -59,7 +56,9 @@ and gives the command its own Julia environment
 (`~/.julia/scratchspaces/633115ed-…/env`), with both packages developed into it and
 precompiled, plus shell completions (zsh or bash) in `~/.julia/completions`.
 
-**With Julia 1.13 or later**, straight from GitHub. Add **both** packages in one call:
+**With Julia 1.13 or later**, straight from GitHub (on 1.11 and 1.12 the build step
+cannot load the CycleWalk extension this way; install from a clone instead). Add
+**both** packages in one call:
 AtlasCLI finds the library next to it in the repository, which an installed copy of
 AtlasCLI alone cannot do. `@mapatlas` is a named environment that holds them, kept out
 of your default one; Julia runs the build step on install:

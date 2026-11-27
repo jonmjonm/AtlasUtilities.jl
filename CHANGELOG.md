@@ -48,6 +48,11 @@
 - New `public` (not exported) names: `nodeIdString`, `atlasHeaderInfo`, `listWriterDetails`, `loadGraph`.
 - Comonicon and Pkg are no longer dependencies.
 - **Julia 1.11 or later** (was 1.10).
+- **StreamHistogram comes from the General registry** (0.2.1), no longer by URL from `[sources]`: add it with
+  `Pkg.add("StreamHistogram")` and load it with `using StreamHistogram`. The library installs straight from
+  GitHub (`Pkg.add(url = ...)`) on every supported Julia, not only 1.13+; the `mapatlas` command that way still
+  needs 1.13+ (on 1.11 its build step cannot load the CycleWalk extension). AtlasCLI no longer lists
+  StreamHistogram itself. CycleWalk compat is `0.2.5`, the first CycleWalk that allows AtlasIO 0.2.
 
 ### Development
 

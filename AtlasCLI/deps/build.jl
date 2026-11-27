@@ -24,9 +24,9 @@ const BIN = joinpath(first(DEPOT_PATH), "bin", "mapatlas")
 
 # 1. The environment, built in a separate Julia process so it never touches the project running this script.
 # A checkout's own manifest (its development environment; not in git) is read when the checkout is developed
-# into another environment, so it would pin the packages it gets by URL from [sources] (StreamHistogram) to the
-# commit it last resolved, however old: a stale one makes the build fail, or install an old version. Set it aside
-# while the environment resolves, so those are fetched afresh, and put it back afterwards.
+# into another environment, so it would pin the dependencies to the versions it last resolved, however old: a
+# stale one makes the build fail, or install old versions. Set it aside while the environment resolves, so they
+# are resolved afresh, and put it back afterwards.
 const ASIDE = ".aside-during-mapatlas-build"
 aside(path) = path * ASIDE
 # A build killed while they were set aside (a second Ctrl-C, kill -9, out of memory, a CI timeout: the `finally`

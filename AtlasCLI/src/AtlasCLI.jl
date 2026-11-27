@@ -48,9 +48,6 @@ using AtlasUtilities: atlasHeaderInfo, listWriterDetails, stripAtlasExt, SCRIPT_
 using Comonicon
 using CycleWalk        # switches on AtlasUtilities' CycleWalk extension, for `add` and `--add`
 import JSON
-# Not used by name: only listed (with its [sources] URL in Project.toml) so that Julia 1.11 can find it, until
-# it is registered.
-import StreamHistogram
 
 include("parsers.jl")
 include("cli.jl")
