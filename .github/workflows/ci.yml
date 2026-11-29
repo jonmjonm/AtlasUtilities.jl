@@ -110,8 +110,9 @@ jobs:
           mapatlas add get_log_spanning_trees examples/cycleWalk_ct_slice.jsonl.gz "$RUNNER_TEMP/added.jsonl.gz" \
             --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME --overwrite --quiet
       # Like the README's `Pkg.add` of both packages from GitHub, but from this checkout, so a pull request installs
-      # its own code. Julia 1.13+ is what follows [sources] for StreamHistogram here. Pkg.add runs deps/build.jl only
-      # for a newly installed package and only logs a failure, so build again if the launcher is missing.
+      # its own code. Pkg.add runs deps/build.jl only for a newly installed package and only logs a failure, so
+      # build again if the launcher is missing. Newest Julia only: on 1.11 the build step Pkg.add runs cannot load
+      # the CycleWalk extension ("failed to find source of parent package"), as the README says.
       - name: Install both packages with Pkg.add
         if: matrix.julia-version == '1'
         run: |

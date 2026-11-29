@@ -10,23 +10,20 @@ Comonicon = "863f3e99-da2a-4334-8734-de3dacbe5542"
 CycleWalk = "ac9cec89-1413-42d8-a7d6-c246d938c565"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
-StreamHistogram = "0a470d28-1c1c-4ee3-bac4-41d402736bfc"
 
 [sources]
 AtlasUtilities = {path = ".."}
-StreamHistogram = {rev = "main", url = "https://github.com/jonmjonm/StreamHistogram.jl"}
 
 [compat]
 Aqua = "0.8"
 AtlasIO = "0.2.5"
 AtlasUtilities = "0.4"
 Comonicon = "1.0.8"
-CycleWalk = "0.2"
+CycleWalk = "0.2.5"
 JSON = "1.6"
 Logging = "1.11"
 Pkg = "1.11"
 SHA = "0.7, 1"
-StreamHistogram = "0.2.1"
 Test = "1.11"
 julia = "1.11"
 

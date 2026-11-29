@@ -10,8 +10,11 @@ see [relabel.md](relabel.md).
 using AtlasIO         # Map, Districting and atlas I/O: not re-exported by AtlasUtilities
 using AtlasUtilities
 using CycleWalk       # only for the writer functions (see "Writers")
-using StreamHistogram # only to query the histograms (add it from its GitHub URL until it is registered)
+using StreamHistogram # only to query the histograms
 ```
+
+AtlasIO, CycleWalk and StreamHistogram are in the General registry: add each one you load to your environment
+by name (`Pkg.add("StreamHistogram")`).
 
 [AtlasIO](https://github.com/jonmjonm/AtlasIO.jl) defines the types the functions work on:
 
