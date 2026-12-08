@@ -7,13 +7,14 @@ const LIBRARY_FUNCTIONS = Set(["atlasInfo", "listMapData", "listNodes", "extract
                                "mapDataHistograms", "writeHistograms", "summarizeMapData", "assignmentMatrix",
                                "extractMapData", "extractAssignments", "addMapData", "WriterSet", "computeWriters",
                                "loadGraph", "listWriters", "listWriterDetails", "mapWeightScale",
-                               "recordedLogZ"])
+                               "recordedLogZ", "writeAtlasViewer", "loadViewerGeometry"])
 
 # Library keywords as the command's flags: `max_maps = 5` -> `--max-maps 5`, `overwrite = true` -> `--overwrite`.
 const KEYWORD_FLAGS = Dict(k => "--" * replace(k, '_' => '-') for k in
     ["graph", "config", "pop_col", "node_col", "area_col", "border_col", "edge_perimeter_col", "node_data",
      "vote_cols", "overwrite", "force", "max_maps", "burn_in", "map", "first_map", "population_attr", "bin_range",
-     "bin_num", "bins", "moment_powers", "integer", "keep_partial", "log_weights"])
+     "bin_num", "bins", "moment_powers", "integer", "keep_partial", "log_weights", "every", "range", "key",
+     "key_join", "county_column", "align", "title"])
 KEYWORD_FLAGS["population_file"] = "--weight-population"
 KEYWORD_FLAGS["writers"] = "--add"
 
@@ -98,4 +99,23 @@ function printWriterList()
     for n in d.partisan
         println("  ", n)
     end
+end
+
+"What `mapatlas view` says before reading the maps."
+printViewerEstimate(e) =
+    println("showing $(e.maps) of $(e.atlas_maps) maps", e.stride > 1 ? " (every $(e.stride))" : "",
+            "; the page will be roughly $(round(e.estimated_bytes / 1e6; digits = 1)) MB")
+
+"What `mapatlas view` reports when done: the library's summary, naming flags."
+printViewerSummary(r) =
+    println(replace(sprint(show, MIME"text/plain"(), r),
+                    "within max_maps; give every or a range, or max_maps = 0," =>
+                    "within --max-maps; give --every or --range, or --max-maps 0,"))
+
+"Open the file at `path` with the system's default program."
+function openInBrowser(path::AbstractString)
+    opener = Sys.isapple() ? "open" : Sys.iswindows() ? "explorer" : "xdg-open"
+    Sys.which(opener) === nothing && return println("could not open a browser; open $path yourself")
+    run(`$opener $(abspath(path))`; wait = false)
+    return nothing
 end

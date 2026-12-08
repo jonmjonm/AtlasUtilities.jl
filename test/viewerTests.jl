@@ -5,6 +5,9 @@ using AtlasUtilities
 using AtlasUtilities: ViewerEncoder, resolveMap, encodeMap!, encodeAtlas, keyLookup, simplifyShapes, nrows,
                       nvertices, readJSONFile, jsonKeyString
 using Shapefile
+using Base64
+using AtlasUtilities: base64, selectMaps
+import JSON
 
 const VIEWER_ROOT = dirname(@__DIR__)
 dataPath(f) = joinpath(VIEWER_ROOT, "Data", f)
@@ -225,7 +228,7 @@ allRings(g) = [r for row in g.outlines for r in row]
                 @test ra.unmatched == 0
                 @test (f == "atlas_measureID12.jsonl.gz") == (ra.coarse > 0)
                 @test (f == "atlas_measureID12.jsonl.gz") == (ra.joined == 0)
-                @test first.(encodeAll(examplePath(f), g; cores = 1, max_maps = 5)[1]) == first.(a)[1:5]
+                @test first.(encodeAll(examplePath(f), g; cores = 1, select = 1:5)[1]) == first.(a)[1:5]
             end
         end
     end
@@ -234,5 +237,135 @@ allRings(g) = [r for row in g.outlines for r in row]
         g = keyedGeometry(["n"], [["x"], ["y"]])
         msg = try encodeAll(examplePath("cycleWalk_ct_slice.jsonl.gz"), g); "" catch e; sprint(showerror, e) end
         @test occursin("no node of the atlas matches", msg) && occursin("keyed by n", msg)
+    end
+
+    @testset "base64" begin
+        for n in 0:10
+            bytes = rand(UInt8, n)
+            @test base64(bytes) == base64encode(bytes)
+        end
+    end
+
+    @testset "page metadata: numbers JSON cannot hold" begin
+        skipped = Set{String}()
+        m = (; name = "m", weight = -Inf, data = Dict{String,Any}("a" => NaN, "v" => [Inf, 1.0]))
+        out = AtlasUtilities.pageMetadata(m, 2, skipped)
+        @test out.weight == "-Inf" && out.data["a"] === nothing && out.data["v"] == [nothing, 1.0]
+        @test isempty(skipped)
+    end
+
+    @testset "choosing the maps" begin
+        @test selectMaps(100) == (1:1:100, false)
+        @test selectMaps(100; every = 10) == (1:10:100, false)
+        @test selectMaps(100; range = 20:30) == (20:1:30, false)
+        @test selectMaps(100; range = 90:500, every = 5) == (90:5:100, false)
+        select, thinned = selectMaps(10_001; max_maps = 1000)
+        @test thinned && step(select) == 11 && length(select) <= 1000
+        @test selectMaps(100; max_maps = 0) == (1:1:100, false)
+        @test_throws ErrorException selectMaps(100; every = 0)
+        @test_throws ErrorException selectMaps(100; range = 200:300)
+        @test_throws ErrorException selectMaps(0)
+    end
+
+    # A 10 x 10 grid atlas over Data/grid_graph_10_by_10.json: two districts whose numbers swap from map to map.
+    function gridAtlas(path, n; formatVersion = 1, params = Dict{String,Any}(), data = k -> Dict{String,Any}())
+        io = smartOpen(path, "w")
+        newAtlas(io, AtlasHeader("grid", Dict{String,Any}, Dict{String,Any}; weightType = Float64),
+                 merge(Dict{String,Any}("districts" => 2), params); formatVersion)
+        for k in 1:n
+            d = Districting(("($r,$c)",) => (r < 5) == isodd(k) ? 1 : 2 for r in 0:9 for c in 0:9)
+            addMap(io, Map("step$k", d, Float64(k), data(k)); formatVersion)
+        end
+        close(io)
+        return path
+    end
+    gridGraph = dataPath("grid_graph_10_by_10.json")
+
+    "The data blocks of a viewer page, unpacked: (config, geometry, map bytes, metadata)."
+    function pageData(path)
+        text = read(path, String)
+        block(id) = match(Regex("<script type=\"[^\"]*\" id=\"$id\">([^<]*)</script>"), text)[1]
+        unpack(id) = mktempdir() do dir
+            write(joinpath(dir, "x.gz"), base64decode(block(id)))
+            io = smartOpen(joinpath(dir, "x.gz"), "r")
+            out = read(io)
+            close(io)
+            out
+        end
+        return (config = JSON.parse(block("config")), geometry = JSON.parse(block("geometry")),
+                maps = unpack("maps-data"),
+                meta = [JSON.parse(l) for l in split(String(unpack("meta-data")), '\n'; keepempty = false)])
+    end
+
+    @testset "the page holds what the encoder gives" begin
+        mktempdir() do dir
+            atlas = gridAtlas(joinpath(dir, "g.jsonl.gz"), 12;
+                              data = k -> Dict{String,Any}("score" => k / 3, "per" => [k, 2k], "none" => nothing,
+                                                           "text" => "</script><b>", "nested" => Dict("a" => 1)))
+            out = joinpath(dir, "g.html")
+            estimate = Ref{Any}(nothing)
+            r = writeAtlasViewer(atlas, gridGraph, out; key = "node_name", title = "<t> & co",
+                                 starting = e -> (estimate[] = e))
+            @test (r.maps, r.atlas_maps, r.stride, r.thinned, r.rows, r.districts) == (12, 12, 1, false, 100, 2)
+            @test r.bytes == filesize(out)
+            @test r.skipped_fields == ["nested"]
+            @test estimate[].maps == 12 && estimate[].estimated_bytes > 0
+            @test occursin("nested", sprint(show, MIME"text/plain"(), r))
+            page = pageData(out)
+            @test page.config["total"] == 12 && page.config["mode"] == "embedded" && page.config["weights"] == "linear"
+            @test (page.config["first"], page.config["stride"], page.config["bytesPerRow"]) == (1, 1, 1)
+            @test length(page.geometry["rings"]) == 100 && length(page.maps) == 1200
+            expected, _ = encodeAll(atlas, loadViewerGeometry(gridGraph; key = "node_name"))
+            @test page.maps == reduce(vcat, first.(expected))
+            @test page.maps[1:100] == page.maps[101:200]            # the swapped numbers are aligned
+            @test page.meta[2]["data"]["per"] == [4, 2]             # and the per-district data with them
+            @test page.meta[3]["data"]["score"] == 1.0 && page.meta[3]["data"]["none"] === nothing
+            @test page.meta[1]["data"]["text"] == "</script><b>"
+            text = read(out, String)
+            @test count("</script>", text) == 5                     # only the page's own: data cannot end one
+            @test occursin("<title>&lt;t&gt; &amp; co</title>", text)
+
+            r = writeAtlasViewer(atlas, gridGraph, out; key = "node_name", range = 3:11, every = 4)
+            @test (r.maps, r.stride) == (3, 4)
+            page = pageData(out)
+            @test (page.config["first"], page.config["stride"]) == (3, 4)
+            @test [m["name"] for m in page.meta] == ["step3", "step7", "step11"]
+            r = writeAtlasViewer(atlas, gridGraph, out; key = "node_name", max_maps = 5)
+            @test r.thinned && r.stride == 3 && r.maps == 4
+            @test occursin("thinned", sprint(show, MIME"text/plain"(), r))
+
+            v2 = gridAtlas(joinpath(dir, "g2.jsonl"), 12; formatVersion = 2)
+            v1 = gridAtlas(joinpath(dir, "g1.jsonl"), 12)
+            a, b = joinpath(dir, "a.html"), joinpath(dir, "b.html")
+            writeAtlasViewer(v1, gridGraph, a; key = "node_name")
+            writeAtlasViewer(v2, gridGraph, b; key = "node_name")
+            @test pageData(a).maps == pageData(b).maps && pageData(a).meta == pageData(b).meta
+
+            logs = gridAtlas(joinpath(dir, "log.jsonl"), 3;
+                             params = Dict{String,Any}("map weights" => "logarithmic"))
+            writeAtlasViewer(logs, gridGraph, out; key = "node_name")
+            @test pageData(out).config["weights"] == "log"
+        end
+    end
+
+    @testset "failures leave no page, or the maps before the damaged one" begin
+        mktempdir() do dir
+            atlas = gridAtlas(joinpath(dir, "g.jsonl"), 6)
+            lines = readlines(atlas)
+            lines[3 + 4] = lines[3 + 4][1:40]                        # damage map 4
+            write(atlas, join(lines, "\n") * "\n")
+            out = joinpath(dir, "g.html")
+            write(out, "previous")
+            err = try writeAtlasViewer(atlas, gridGraph, out; key = "node_name"); nothing catch e; e end
+            @test err !== nothing && occursin("map 4", sprint(showerror, err))
+            @test read(out, String) == "previous"
+            @test sort(readdir(dir)) == ["g.html", "g.jsonl"]
+            @test_throws Exception writeAtlasViewer(atlas, gridGraph, out; key = "node_name", keep_partial = true)
+            partial = joinpath(dir, "g.incomplete.html")
+            @test pageData(partial).config["total"] == 3
+            @test_throws ErrorException writeAtlasViewer(atlas, gridGraph, atlas; key = "node_name")
+            @test_throws ErrorException writeAtlasViewer(atlas, gridGraph, out)            # no key
+            @test_throws ErrorException writeAtlasViewer(atlas, gridGraph, out; key = "node_name", align = :x)
+        end
     end
 end

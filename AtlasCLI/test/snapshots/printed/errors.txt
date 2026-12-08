@@ -28,3 +28,15 @@ $ mapatlas list-nodes cycleWalk_ct_slice.jsonl.gz --map 45
 [exit error: EOFError: read end of file]
 $ mapatlas convert cycleWalk_ct_slice.jsonl.gz c.jsonl --to 3
 [exit error: mapatlas convert: --to must be 1 or 2, got 3.]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --key NAME
+[exit error: mapatlas view: --geo is needed: a shapefile, or a graph JSON with node positions.]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip
+[exit error: mapatlas view: --key is needed: the column(s) of --geo that match the atlas nodes.]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NOPE
+[exit error: mapatlas view: --key "NOPE" is not a column of "../../data/shapefile_CT.zip", which has: COUNTY, G20PREDEM, G20PREREP, NAME, POP20.]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --range 9:2
+[exit error: mapatlas view: --range must be two map numbers a:b with 1 <= a <= b, got 9:2.]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --align last
+[exit error: mapatlas view: --align must be previous, first or none, got last.]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --every 0
+[exit error: mapatlas view: --every 0 must be >= 1.]

@@ -10,6 +10,7 @@ Comonicon = "863f3e99-da2a-4334-8734-de3dacbe5542"
 CycleWalk = "ac9cec89-1413-42d8-a7d6-c246d938c565"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 Pkg = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
+Shapefile = "8e980c4a-a4fe-5da2-b3a7-4b4b0353a2f4"
 
 [sources]
 AtlasUtilities = {path = ".."}
@@ -18,20 +19,23 @@ AtlasUtilities = {path = ".."}
 Aqua = "0.8"
 AtlasIO = "0.2.5"
 AtlasUtilities = "0.4"
+Base64 = "1.11"
 Comonicon = "1.0.8"
 CycleWalk = "0.2.5"
 JSON = "1.6"
 Logging = "1.11"
 Pkg = "1.11"
 SHA = "0.7, 1"
+Shapefile = "0.13"
 Test = "1.11"
 julia = "1.11"
 
 [extras]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+Base64 = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
 Logging = "56ddb016-857b-54e1-b83d-db4d58db5568"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "Logging", "SHA", "Test"]
+test = ["Aqua", "Base64", "Logging", "SHA", "Test"]

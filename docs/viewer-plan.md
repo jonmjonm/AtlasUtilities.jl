@@ -1,6 +1,7 @@
 # Atlas map viewer plan
 
-As of 2026-12-08.
+As of 2026-12-08. A1 is implemented; the points where it differs from the first version of this plan are folded in
+below.
 
 `mapatlas view` shows the maps of an atlas in a web browser, one at a time, stepped with the keyboard. It needs no
 plotting package and no Makie. Julia does the geometry and data work; a small page of HTML and JavaScript does the
@@ -82,8 +83,9 @@ atlas (.jsonl / .jsonl.gz)          geometry (shapefile or node-link graph)
 Sources:
 
 - **Point-position node-link graph** (core). Each node's Voronoi cell is built from the graph's own adjacency,
-  as in `pointgraph.jl` on the `atlas-view` branch (half-plane clipping, true squares and hexagons for the
-  lattices), rewritten without Makie or GeometryBasics types. County lines are the cell edges between neighbours
+  as in `pointgraph.jl` on the `atlas-view` branch (half-plane clipping), rewritten without Makie or GeometryBasics
+  types. The shapes follow the node positions: `Data/hex_graph_10_by_10.json` stores plain grid positions, so it
+  draws as squares although its adjacency is hexagonal; true hex positions give hexagons. County lines are the cell edges between neighbours
   of different counties. The NC graph in `Data/` has no node positions, so for NC this source does not apply;
   it is for synthetic graphs (`x_location`/`y_location`).
 - **Shapefile** (`AtlasUtilitiesShapefileExt`, on `Shapefile`). Reading the polygons and attribute columns into
@@ -126,9 +128,10 @@ the labels so they stay attached to the right district.
 
 ### Label alignment (existing code)
 
-`relabel.jl` already has everything: `confusionMatrix` (including the `Hierarchy` method for multiscale maps),
-`permutationFromConfusion` (Hungarian matching), `relabelMap`, and `findRelabeling` around them. The viewer calls
-these; it adds no new matching code. Modes:
+The viewer counts the overlap of districts over the encoded rows, which handles joined and whole-county keys and
+uncovered rows alike, and matches them with `permutationFromConfusion` (Hungarian) from `relabel.jl`. A test
+requires the same district numbers as `relabelAtlas`. By default the count is of precincts; population weighting is
+optional. Modes:
 
 - `align = :previous` (default): each **shown** map is matched to the previously shown one, so with `every = 10`
   map 21 is matched to map 11.
@@ -157,12 +160,13 @@ should stay small (aim: under ~500 lines, no frameworks, no CDN).
 
 - **Drawing.** Canvas 2D: one `Path2D` per precinct built once from the geometry; stepping only refills with new
   colours (2,650 fills, a few milliseconds). Mouse wheel zooms, drag pans, `0` resets the view.
-- **Data access through one function.** `getMap(i)` returns a promise of the map's bytes and metadata. In A1 it
+- **Data access through one object.** `source.getMap(i)` returns a promise of the map's bytes and metadata, and
+  `source.series(field)` (with `source.fields()`) a field over all maps, for the timeline. In A1 it
   decodes from the embedded data; in A2 it fetches from the server and keeps a cache. Nothing else in the page
   knows which mode it is in.
 - **Embedded data (A1).** Geometry as JSON. Maps as one gzip-compressed byte block, base64-encoded in a
   `<script type="application/octet-stream">` element, unpacked once with the browser's built-in
-  `DecompressionStream("gzip")`. Metadata as a JSON array.
+  `DecompressionStream("gzip")`. Metadata as one JSON object per line, compressed the same way.
 - **Header line.** Map *i* of *n*, the map name and weight.
 - **Info panel** (`i`). The map's scalar data fields; per-district fields shown in a small table, one row per
   district coloured like the map. Hovering a precinct names it and its district.
@@ -179,13 +183,13 @@ should stay small (aim: under ~500 lines, no frameworks, no CDN).
 | Home `g` | first map |
 | End `G` | last map (in A2: the last map read so far) |
 | PgDn / PgUp | forward / back 10 maps; with Shift, 1% of the atlas |
-| digits then Enter | go to map number |
+| digits then Enter | go to a map by its number in the atlas |
 | `p` | play / pause |
 | `+` / `-` | play faster / slower |
 | `b` | precinct borders on / off |
 | `c` | county lines on / off |
 | `i` | info panel on / off |
-| `0` | reset zoom and pan |
+| `0` | reset zoom and pan (when no number is being typed) |
 | `s` | save the current view as a PNG |
 | `?` | help overlay |
 
@@ -199,7 +203,8 @@ writeAtlasViewer("atlas.jsonl.gz", "Data/northCarolinaPrecinct2021.zip", "view.h
                  key = "county,prec_id", every = 1, range = nothing, max_maps = 20_000,
                  align = :previous, county_column = "county", title = nothing,
                  population_file = nothing, population_attr = nothing,
-                 cores = Threads.nthreads(), progress = false, keep_partial = false)   # -> number of maps written
+                 cores = Threads.nthreads(), progress = false, keep_partial = false,
+                 key_join = "_", starting = nothing)                                    # -> ViewerSummary
 ```
 
 ```text
@@ -210,8 +215,8 @@ mapatlas view atlas.jsonl.gz --geo Data/grid_graph_10_by_10.json --key node_name
 - `geo` ending in `.json` is a point-position graph; otherwise a shapefile (`.shp` or `.zip`), which needs the
   Shapefile extension. The error says to `using Shapefile` when it is missing, through the same error-hint
   mechanism as the CycleWalk hint.
-- `every`/`range` pick the maps; `max_maps` caps the file (default 20,000, about 14 MB). Over the cap with
-  neither option given: thin evenly to the cap and say so, rather than fail.
+- `every`/`range` pick the maps; `max_maps` caps the file (default 20,000; 0 for no limit). Over the cap, the step
+  between maps is raised and the summary says so, whether or not `every`/`range` were given.
 - The estimated file size is printed before writing and the real size after.
 - Output written under a temporary name and moved into place on success (`writeReplacing` in `output.jl`), with
   `keep_partial`, like every other writer in the library. The input is never overwritten (`guardInput`).
@@ -253,6 +258,7 @@ large atlas is instant. Without it, the cache goes in a temporary directory and 
 | `/status` | `{read, total (null until known), done, errors}`, polled by the page every second while reading |
 | `/maps?from=i&count=n` | `n` consecutive records as raw bytes (`application/octet-stream`) |
 | `/meta?from=i&count=n` | their metadata as JSON |
+| `/series?field=name` | that field over the maps read so far, for the timeline |
 
 The page fetches a window around the current map (for example 64 ahead, 16 behind) and keeps a few thousand maps
 in a cache. Play mode reads ahead. The timeline grows as reading proceeds; End goes to the last map read so far.
@@ -368,8 +374,8 @@ source, `--serve`/`--port`/`--cache`, server tests, and a check over an SSH tunn
 
 ## Open questions
 
-- Default size of the page (the canvas fills the window; outlines simplified for ~1600 px across?).
-- Whether the timeline's sparkline field should default to one field (for example the first scalar) or start off.
-- Whether `mapatlas view` without `-o` and without `--serve` should default to A1 into a temporary file and open
-  it, or to `--serve` once A2 exists.
-- Whether AtlasCLI loads `Shapefile` at start-up or only inside `view` (decide from the measurement in step 2).
+Settled in A1: outlines are simplified for 1600 units across; the timeline's field starts as none; without `-o`
+the page is `<atlas>.view.html`; AtlasCLI loads `Shapefile` at start-up (it adds 0.05 s).
+
+- Whether `mapatlas view` without `-o` should become `--serve` once A2 exists.
+- Whether the matching should be able to weigh by a population column of the geometry itself (NC has `pop2020cen`).

@@ -46,3 +46,13 @@ end
 Parse the `--node-data` argument, a comma-separated list of node attributes; empty input gives none.
 """
 parseNodeData(s::AbstractString) = isempty(s) ? String[] : String.(strip.(split(s, ',')))
+
+"`--range a:b` as a range of map numbers, or `nothing` when not given."
+function parseMapRange(s::AbstractString)
+    isempty(s) && return nothing
+    m = match(r"^\s*(\d+)\s*:\s*(\d+)\s*$", s)
+    a, b = m === nothing ? (nothing, nothing) : (tryparse(Int, m[1]), tryparse(Int, m[2]))
+    (a === nothing || b === nothing || a < 1 || b < a) &&
+        error("mapatlas view: --range must be two map numbers a:b with 1 <= a <= b, got $s.")
+    return a:b
+end

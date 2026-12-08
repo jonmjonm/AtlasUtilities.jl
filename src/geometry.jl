@@ -320,7 +320,7 @@ function findCountyColumn(requested, available, source::AbstractString)
 end
 
 noSuchColumn(keyword, name, available, source) =
-    error("loadViewerGeometry: $keyword names \"$name\", which \"$source\" does not have; it has: " *
+    error("loadViewerGeometry: $keyword = \"$name\" is not a column of \"$source\", which has: " *
           join(sort(collect(available)), ", ") * ".")
 
 """

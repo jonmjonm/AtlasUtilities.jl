@@ -157,7 +157,8 @@ perDistrict(v, d) = v isa AbstractVector && length(v) == d && all(x -> x isa Uni
     encodeMap!(encoder, resolved) -> (bytes, metadata)
 
 The next map, renumbered as `encoder.align` says: `bytes` holds one district number per geometry row (0 for a row
-the map does not name) and `metadata` is `(; name, weight, data)`, with per-district data renumbered too. Call it
+the map does not name) and `metadata` is `(; name, weight, data, districts)`, with per-district data renumbered
+too. Call it
 on the maps in the order they are shown.
 """
 function encodeMap!(e::ViewerEncoder, m::ResolvedMap)
@@ -174,7 +175,7 @@ function encodeMap!(e::ViewerEncoder, m::ResolvedMap)
     end
     record!(e.report, m.match)
     bytes = bytesPerRow(d) == 1 ? UInt8.(labels) : collect(reinterpret(UInt8, htol.(UInt16.(labels))))
-    return bytes, (; name = m.name, weight = m.weight, data)
+    return bytes, (; name = m.name, weight = m.weight, data, districts = d)
 end
 
 "The population of every geometry row, from a node-link JSON whose nodes carry the key columns and `attr`."
@@ -193,16 +194,18 @@ function noMatchError(g::ViewerGeometry, m::ResolvedMap, caller)
 end
 
 """
-    encodeAtlas(f, atlas, geometry; align = :previous, population_file = nothing, population_attr = nothing,
-                max_maps = 0, cores = Threads.nthreads(), caller = "encodeAtlas") -> ViewerEncoder
+    encodeAtlas(f, atlas, geometry; select = 1:typemax(Int), align = :previous, population_file = nothing,
+                population_attr = nothing, cores = Threads.nthreads(), caller = "encodeAtlas") -> ViewerEncoder
 
-Read the maps of the atlas at `atlas` (format v1 or v2) in order and call `f(bytes, metadata)` on each (see
-[`encodeMap!`](@ref)); `max_maps = 0` means all. The keys are looked up on `cores` tasks. Returns the encoder,
-whose `report` says how the keys matched. Errors when no key of the first map matches the geometry.
+Read the maps of the atlas at `atlas` (format v1 or v2) whose numbers (counted from 1) are in the range `select`,
+in order, and call `f(bytes, metadata)` on each (see [`encodeMap!`](@ref)). Maps not selected are not parsed. The
+selected ones are parsed and their keys looked up on `cores` tasks. Returns the encoder, whose `report` says how
+the keys matched. Errors when no map is selected, or no key of the first one matches the geometry.
 """
-function encodeAtlas(f, atlas::AbstractString, g::ViewerGeometry; align::Symbol = :previous,
-                     population_file::OptString = nothing, population_attr::OptString = nothing,
-                     max_maps::Integer = 0, cores::Int = Threads.nthreads(), caller::AbstractString = "encodeAtlas")
+function encodeAtlas(f, atlas::AbstractString, g::ViewerGeometry; select::AbstractRange{Int} = 1:typemax(Int),
+                     align::Symbol = :previous, population_file::OptString = nothing,
+                     population_attr::OptString = nothing, cores::Int = Threads.nthreads(),
+                     caller::AbstractString = "encodeAtlas")
     population = nothing
     if isgiven(population_file)
         isgiven(population_attr) || error("$caller: population_file = needs population_attr =, the attribute name.")
@@ -217,11 +220,28 @@ function encodeAtlas(f, atlas::AbstractString, g::ViewerGeometry; align::Symbol 
     end
     try
         districts = get(a.atlasParam, "districts", nothing)
+        mpt, wt = a.mapParamType, a.weightType
         encoder = nothing
-        count = 0
-        locatingErrors(String(atlas), () -> count + 1) do
-            for r in eachMap(captureErrors(m -> resolveMap(g, m)), a;
-                             max = max_maps == 0 ? typemax(Int) : Int(max_maps), ntasks = cores)
+        k = 0                                            # maps read from the file
+        stop = isempty(select) ? 0 : last(select)
+        while k < stop && !eof(a)
+            lines, numbers = String[], Int[]
+            while length(lines) < BATCH && k < stop && !eof(a)
+                line = readline(a.io)
+                k += 1
+                k in select && (push!(lines, line); push!(numbers, k))
+            end
+            n = length(lines)
+            n == 0 && continue
+            resolved = Vector{Any}(undef, n)             # a ResolvedMap, or the error it raised
+            parallelDo!(n, cores) do i
+                resolved[i] = try
+                    resolveMap(g, parseMap(lines[i], mpt, wt))
+                catch e
+                    CapturedError(locateMapError(e, String(atlas), numbers[i]))
+                end
+            end
+            for r in resolved                            # in order, so a failure keeps the maps before it
                 raiseCaptured(r)
                 if encoder === nothing
                     r.match.exact + r.match.joined + r.match.coarse > 0 || noMatchError(g, r, caller)
@@ -229,10 +249,9 @@ function encodeAtlas(f, atlas::AbstractString, g::ViewerGeometry; align::Symbol 
                     encoder = ViewerEncoder(g, d; align, population)
                 end
                 f(encodeMap!(encoder, r)...)
-                count += 1
             end
         end
-        encoder === nothing && error("$caller: $atlas holds no maps.")
+        encoder === nothing && error("$caller: no map of $atlas was selected.")
         return encoder
     finally
         close(a)

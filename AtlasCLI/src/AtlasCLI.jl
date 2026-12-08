@@ -4,7 +4,7 @@
 Command-line utilities for redistricting Atlas files (see the Atlas format at
 https://github.com/jonmjonm/AtlasIO.jl/blob/main/atlas_format.md).
 
-Installs a single `mapatlas` command with ten subcommands:
+Installs a single `mapatlas` command with eleven subcommands:
 
   * `mapatlas info <atlas> [--extract-script] [--force]` — print the atlas file
     header, plus the data field names found in its first map; notes when an
@@ -37,6 +37,9 @@ Installs a single `mapatlas` command with ten subcommands:
     [min, 25% quartile, median, 75% quartile, max].
   * `mapatlas extract-assignments <Atlas1> [--graph <graph.json>] [--no-compression] [--force] [--quiet]` —
     write a single wide CSV of the district assignment of each map, per node (multiscale atlases: per finest unit).
+  * `mapatlas view <atlas> --geo <file> --key <columns> [-o <out.html>] [--every <k>] [--range <a:b>]
+    [--max-maps <n>] [--open]` — write a self-contained web page that shows the maps one at a time, stepped
+    with the keyboard.
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for details.
 """
@@ -47,6 +50,7 @@ using AtlasUtilities
 using AtlasUtilities: atlasHeaderInfo, listWriterDetails, stripAtlasExt, SCRIPT_KEY
 using Comonicon
 using CycleWalk        # switches on AtlasUtilities' CycleWalk extension, for `add` and `--add`
+using Shapefile        # switches on AtlasUtilities' Shapefile extension, for `view`
 import JSON
 
 include("parsers.jl")
@@ -466,6 +470,65 @@ Write atlas Atlas1 per-map district assignments to a single wide CSV, named from
             r.scale === nothing ||
                 println("Columns (", length(r.units), "): ", replace(r.scale, "graph = <graph.json>" => "--graph"), ".")
         end
+    end
+end
+
+"""
+Write a web page that shows the maps of atlas Atlas1 one at a time, stepped with the keyboard (press ? in the page for the keys). The page is one self-contained file: opening it needs only a web browser.
+
+# Args
+
+- `atlas`: the atlas to show (`.jsonl` / `.jsonl.gz` / `.jsonl.bz2`, format v1 or v2).
+
+# Options
+
+- `--geo <file>`: the geometry: a shapefile (`.shp`, or a `.zip` holding one), or a `.json` node-link graph whose
+  nodes have `x_location` and `y_location`. Required.
+- `--key <columns>`: the column or columns of the geometry that match the node names of the atlas, comma
+  separated, coarsest first, such as `county,prec_id`. Required.
+- `-o, --output <file>`: the page to write (default: the atlas name ending in `.view.html`).
+- `--every <k>`: show every k-th map (default: 1).
+- `--range <a:b>`: show maps a to b only.
+- `--max-maps <n>`: show at most n maps, raising the step between them as needed (default: 20000; 0 for no limit).
+- `--align <mode>`: match district numbers (and so colors) to the `previous` map shown (default), to the `first`
+  one, or `none` to keep them as stored.
+- `--county-column <name>`: the column holding the county, for county lines (default: a column named county).
+- `--key-join <text>`: what joins the key columns in an atlas whose node names are one string (default: `_`).
+- `--title <text>`: the page title (default: the atlas file name).
+- `--weight-population <pop.json>`: match district numbers by population instead of by number of nodes; a
+  node-link JSON whose nodes carry the key columns and the attribute named by `--population-attr`.
+- `--population-attr <name>`: the population attribute for `--weight-population`.
+
+# Flags
+
+- `--no-county-lines`: draw no county lines.
+- `--open`: open the page in the default web browser when written.
+- `--quiet`: print nothing.
+- `--keep-partial`: if a damaged map stops the command, keep a page of the maps before it, as
+  OUT.incomplete.html.
+"""
+@cast function view(atlas::String; geo::String = "", key::String = "", output::String = "", every::Int = 1,
+                    range::String = "", max_maps::Int = 20_000, align::String = "previous",
+                    county_column::String = "", key_join::String = "_", title::String = "",
+                    weight_population::String = "", population_attr::String = "",
+                    no_county_lines::Bool = false, open::Bool = false, quiet::Bool = false,
+                    keep_partial::Bool = false)
+    cli("view") do
+        isempty(geo) && error("mapatlas view: --geo is needed: a shapefile, or a graph JSON with node positions.")
+        isempty(key) && error("mapatlas view: --key is needed: the column(s) of --geo that match the atlas nodes.")
+        align in ("previous", "first", "none") ||
+            error("mapatlas view: --align must be previous, first or none, got $align.")
+        out = isempty(output) ? stripAtlasExt(atlas) * ".view.html" : output
+        r = writeAtlasViewer(atlas, geo, out; key, every, range = parseMapRange(range), max_maps,
+                             align = Symbol(align),
+                             county_column = no_county_lines ? "" : isempty(county_column) ? nothing : county_column,
+                             key_join, title = isempty(title) ? nothing : title,
+                             population_file = isempty(weight_population) ? nothing : weight_population,
+                             population_attr = isempty(population_attr) ? nothing : population_attr,
+                             progress = !quiet, keep_partial,
+                             starting = quiet ? nothing : printViewerEstimate)
+        quiet || printViewerSummary(r)
+        open && openInBrowser(r.path)
     end
 end
 

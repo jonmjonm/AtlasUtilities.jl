@@ -304,6 +304,35 @@ A = assignmentMatrix("atlas.jsonl.gz"; graph = "NC_pct21.json")
 together(i, j) = sum(A.weights[A.districts[:, i] .== A.districts[:, j]]) / sum(A.weights)
 ```
 
+## Map viewer
+
+### `writeAtlasViewer`
+
+```julia
+using AtlasUtilities, Shapefile      # Shapefile only for shapefile geometry
+r = writeAtlasViewer("run.jsonl.gz", "precincts.zip", "view.html"; key = "county,prec_id")
+```
+
+Writes a self-contained HTML page showing the atlas's maps one at a time (see `mapatlas view` in the README for
+the page). `geometry` is a path or a `ViewerGeometry`. Keywords: `key`, `every`, `range`, `max_maps` (default
+20,000; 0 for no limit), `align` (`:previous`, `:first`, `:none`), `county_column`, `key_join`, `title`,
+`population_file`/`population_attr`, `cores`, `progress`, `keep_partial`, and `starting`, a function called before
+the maps are read through with the number of maps and an estimate of the size. Returns a `ViewerSummary` (public):
+the maps shown, the step between them, the page's size, how the node keys matched and which data fields were left
+out. The page is written under a temporary name and moved into place when complete.
+
+### `loadViewerGeometry`, `ViewerGeometry`
+
+```julia
+g = loadViewerGeometry("precincts.zip"; key = "county,prec_id")        # needs `using Shapefile`
+g = loadViewerGeometry("grid_graph_10_by_10.json"; key = "node_name")
+```
+
+The outlines, county lines and key lookup of a viewer. A shapefile's outlines are simplified to within
+`tolerance` (0.5 of the 1600 screen units across the map), neighbors keeping a shared border; a graph's nodes become
+their Voronoi cells with respect to their neighbors, so the shapes follow the node positions given. `county_column`
+defaults to a column named `county` in any capitalization, and `""` turns county lines off.
+
 ## Writers
 
 CycleWalk writer statistics (spanning-tree counts, isoperimetric scores, partisan margins, ...). These live in

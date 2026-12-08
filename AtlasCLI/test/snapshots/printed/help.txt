@@ -112,6 +112,11 @@ Commands
                                                             more than a couple of percentage points (the within-bin-
                                                             uniform interpolation may not fit the shape of that field).
 
+  view                                                      Write a web page that shows the maps of atlas Atlas1 one at
+                                                            a time, stepped with the keyboard (press ? in the page for
+                                                            the keys). The page is one self-contained file: opening it
+                                                            needs only a web browser.
+
 
 
 Flags
