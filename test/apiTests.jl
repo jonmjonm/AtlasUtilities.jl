@@ -3,7 +3,7 @@ using Test
 using AtlasUtilities
 
 @testset "public API" begin
-    exported = [:atlasInfo, :listMapData, :listNodes, :extractScripts, :mapWeightScale, :recordedLogZ,
+    exported = [:atlasInfo, :listMapData, :listNodes, :extractScripts, :mapWeightScale, :recordedLogZ, :cleanAtlas,
                 :findRelabeling, :relabelMap, :relabelAtlas, :confusionMatrix, :permutationFromConfusion,
                 :hammingDistance, :Hierarchy, :loadHierarchy, :loadPopulation,
                 :mapDataHistograms, :writeHistograms, :summarizeMapData, :assignmentMatrix, :extractMapData,

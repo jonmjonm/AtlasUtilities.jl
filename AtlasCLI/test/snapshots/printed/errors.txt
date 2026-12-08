@@ -58,3 +58,5 @@ $ mapatlas movie cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip -
 [exit error: mapatlas movie: --align must be previous, first or none, got last.]
 $ mapatlas movie cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --show x --no-caption
 [exit error: mapatlas movie: --show adds to the caption; it does not go with --no-caption.]
+$ mapatlas clean cycleWalk_ct_slice.jsonl.gz c.jsonl --remove user --keep user
+[exit error: mapatlas clean: --remove and --keep both name "user".]

@@ -4,7 +4,7 @@
 Command-line utilities for redistricting Atlas files (see the Atlas format at
 https://github.com/jonmjonm/AtlasIO.jl/blob/main/atlas_format.md).
 
-Installs a single `mapatlas` command with twelve subcommands:
+Installs a single `mapatlas` command with thirteen subcommands:
 
   * `mapatlas info <atlas> [--extract-script] [--force]` — print the atlas file
     header, plus the data field names found in its first map; notes when an
@@ -13,6 +13,9 @@ Installs a single `mapatlas` command with twelve subcommands:
     current directory.
   * `mapatlas convert <src> <dst> [--to 1|2] [--quiet]` — convert an atlas between
     Atlas format versions 1 and 2.
+  * `mapatlas clean <src> <dst> [--keep-script] [--keep-config] [--remove <keys>] [--keep <keys>] [--quiet]` — copy an
+    atlas without the personal information in its header (who ran it, the embedded
+    sources, directories), for sharing.
   * `mapatlas list-map-data <atlas>` — list the names of the data fields (e.g.
     `log_spanning_trees`) contained in the first map of the atlas, one per line.
   * `mapatlas list-nodes <atlas> [--map k]` — list the node ids in the
@@ -111,6 +114,37 @@ the conversion with an error naming the line and map. The two versions are descr
         to in (1, 2) || error("mapatlas convert: --to must be 1 or 2, got $to.")
         n = convertAtlas(src, dst; formatVersion = to, cores = Threads.nthreads())
         quiet || println("converted $n maps to format v$to: $dst")
+    end
+end
+
+"""
+Copy atlas `src` to `dst` without the personal information in its header, for sharing. Taken out of the atlas parameters: who ran it (`user`, `user_full_name`); the embedded sources, whose text can hold anything (`script`, `script_includes` with `script_includes_unresolved` and `script_includes_skipped`, and `toml_config`); and directories: `script_name` and `toml_config_file` are kept as bare file names, and every other value that is an absolute path, at any depth (such as the `graph` of each `added map data` entry), is cut to its file name, as is the header `description` if it is one. The run parameters, dates, free text such as `notes`, and the maps are kept; the maps are copied byte for byte, so `dst` has the format version of `src` (see `mapatlas convert`). Only whole values are recognised as paths, so check free text by eye with `mapatlas info`. `dst` replaces any file of that name, and may be `src` itself.
+
+# Args
+
+- `src`: the atlas to clean (`.jsonl`, `.jsonl.gz`, or `.jsonl.bz2`).
+- `dst`: the cleaned atlas to write (`.jsonl`, `.jsonl.gz`, or `.jsonl.bz2`).
+
+# Options
+
+- `--remove <keys>`: more atlas-parameter keys to take out, comma-separated (e.g. `notes,run_label`).
+- `--keep <keys>`: keys to leave exactly as they are, paths and all, comma-separated (e.g. `user`).
+
+# Flags
+
+- `--keep-script`: keep the script and the files it includes. Their text is not changed, so look it over before sharing.
+- `--keep-config`: keep the TOML config. Its text is not changed, so look it over before sharing.
+- `--quiet`: do not print what was taken out (a `--remove` key not in the header is still reported).
+- `--keep-partial`: if the command fails partway, keep what it wrote, as OUT.incomplete.EXT, for debugging
+  (otherwise nothing is left; an existing output is never replaced by an incomplete one).
+"""
+@cast function clean(src::String, dst::String; remove::String = "", keep::String = "", keep_script::Bool = false,
+                     keep_config::Bool = false, quiet::Bool = false, keep_partial::Bool = false)
+    cli("clean") do
+        r = cleanAtlas(src, dst; remove = parseNodeData(remove), keep = parseNodeData(keep),
+                       keep_script = keep_script, keep_config = keep_config,
+                       cores = Threads.nthreads(), keep_partial = keep_partial)
+        printCleaned(r, dst; quiet)
     end
 end
 

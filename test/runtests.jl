@@ -280,6 +280,7 @@ include("logWeightsTests.jl")     # uses weightsTests.jl's helpers
 include("parallelTests.jl")
 include("pargzipTests.jl")
 include("convertTests.jl")
+include("cleanTests.jl")
 include("jsonTests.jl")
 include("partialOutputTests.jl")
 include("viewerTests.jl")      # loads Shapefile, switching on its extension

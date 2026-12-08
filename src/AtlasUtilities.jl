@@ -2,10 +2,10 @@
     AtlasUtilities
 
 A library for redistricting Atlas files (see the Atlas format at
-https://github.com/jonmjonm/AtlasIO.jl/blob/main/atlas_format.md): reading and summarizing them, relabeling
-districts, histograms, extraction and district assignments. `using CycleWalk` switches on an extension that
-adds the CycleWalk writer statistics (`addMapData`, `WriterSet`, `computeWriters`). The `mapatlas` command,
-in the AtlasCLI package of the same repository, is built on this library.
+https://github.com/jonmjonm/AtlasIO.jl/blob/main/atlas_format.md): reading and summarizing them, cleaning them
+for sharing, relabeling districts, histograms, extraction and district assignments. `using CycleWalk` switches
+on an extension that adds the CycleWalk writer statistics (`addMapData`, `WriterSet`, `computeWriters`). The
+`mapatlas` command, in the AtlasCLI package of the same repository, is built on this library.
 """
 module AtlasUtilities
 
@@ -27,6 +27,7 @@ include("output.jl")         # writing outputs under a temporary name, moved int
 include("info.jl")
 include("nodes.jl")
 include("relabel.jl")
+include("clean.jl")           # cleanAtlas: an atlas without the personal information in its header
 include("writers.jl")       # CycleWalk writers: declared here, defined in ext/AtlasUtilitiesCycleWalkExt
 include("weights.jl")
 include("extract.jl")
@@ -43,6 +44,8 @@ include("movie.jl")          # writeAtlasMovie: a movie of the maps, through ffm
 
 # Reading
 export atlasInfo, listMapData, listNodes, extractScripts, mapWeightScale, recordedLogZ
+# Sharing
+export cleanAtlas
 # Relabeling
 export findRelabeling, relabelMap, relabelAtlas, confusionMatrix, permutationFromConfusion, hammingDistance,
        Hierarchy, loadHierarchy, loadPopulation

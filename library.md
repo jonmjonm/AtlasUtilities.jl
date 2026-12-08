@@ -33,7 +33,7 @@ Conventions: function names are camelCase and keywords snake_case. Functions pri
 did; `progress = true` shows a progress bar. Existing output files are kept unless `force = true`. An output
 file is written under a temporary name beside it (`out.tmp.jsonl.gz`) and moved into place only when complete, so
 a function that fails leaves no partial file (and an output atlas may be its input); `keep_partial = true`
-(`relabelAtlas`, `addMapData`, `extractMapData`, `extractAssignments`) keeps what it wrote as
+(`relabelAtlas`, `cleanAtlas`, `addMapData`, `extractMapData`, `extractAssignments`) keeps what it wrote as
 `out.incomplete.jsonl.gz`, with a warning. A damaged map is an `AtlasFormatError` naming the file, line and map
 (`"cut.jsonl, line 23 (map 20): ..."`). `cores`
 defaults to `Threads.nthreads()`. Atlases may be format v1 or v2 (see AtlasIO's
@@ -45,8 +45,10 @@ another keeps its format version. To convert between versions use AtlasIO's `con
 | Group | Exported | Public, not exported |
 |-------|----------|----------------------|
 | [Reading](#reading) | `atlasInfo`, `listMapData`, `listNodes`, `extractScripts`, `mapWeightScale`, `recordedLogZ` | `atlasHeaderInfo`, `nodeIdString` |
+| [Sharing](#sharing) | `cleanAtlas` | |
 | [Relabeling](#relabeling) | `relabelAtlas`, `findRelabeling`, `relabelMap`, `confusionMatrix`, `permutationFromConfusion`, `hammingDistance`, `Hierarchy`, `loadHierarchy`, `loadPopulation` | |
-| [Analysis](#analysis) | `summarizeMapData`, `mapDataHistograms`, `writeHistograms`, `extractMapData`, `extractAssignments`, `assignmentMatrix` | |
+| [Analysis](#analysis) | `summarizeMapData`, `mapDataHistograms`, `writeHistograms`, `extractMapData`, `extractAssignments`, `assignmentMatrix`, `MapDataSummary`, `FieldSummary` | `MapWeights` |
+| [Map viewer](#map-viewer) | `writeAtlasViewer`, `serveAtlasViewer`, `mapSVG`, `viewMaps`, `districtsByRow`, `writeAtlasMovie`, `loadViewerGeometry`, `ViewerGeometry` | `ViewerSummary`, `ViewerServer`, `MapSVG`, `ViewerPage`, `MovieSummary` |
 | [Writers](#writers) (need CycleWalk) | `addMapData`, `WriterSet`, `computeWriters`, `writerFields`, `listWriters` | `listWriterDetails`, `loadGraph` |
 
 Use a public, unexported name qualified, e.g. `AtlasUtilities.loadGraph`.
@@ -130,6 +132,36 @@ annealed SMC records it, since its map weights (the weights since the last resam
 
 ```julia
 openAtlas(recordedLogZ, "smc.jsonl.gz")                 # e.g. -41.7
+```
+
+## Sharing
+
+### `cleanAtlas`
+
+```julia
+cleanAtlas(src, dst; remove = String[], keep = String[], keep_script = false, keep_config = false,
+           cores = Threads.nthreads(), keep_partial = false)
+    -> (maps, formatVersion, removed, shortened, absent)
+```
+
+Writes `dst`, a copy of the atlas `src` without the personal information in its header, for sharing (the
+library form of `mapatlas clean`). Taken out of the atlas parameters: `"user"` and `"user_full_name"`; the
+embedded sources (`"script"`, `"script_includes"` with `"script_includes_unresolved"` and
+`"script_includes_skipped"`, and `"toml_config"`); and directories: `"script_name"` and `"toml_config_file"`
+become bare file names, and every other string that is an absolute path, at any depth, is cut to its file name
+(keys too), as is the header's `"description"` if it is one. `remove` names more top-level keys to take out;
+`keep_script` keeps the script and the files it includes, and `keep_config` the TOML config (their text unchanged,
+recorded directories still cut to file names); `keep` names keys to leave exactly as they are. The maps are copied byte for byte, so `dst` has `src`'s format
+version, and a header with nothing to take out is copied unchanged.
+
+Returns the number of maps, the format version (`"1"` or `"2"`), the keys removed, where a path was cut
+(`"script_name"`, `"added map data[1].graph"`, `"ct.json (a key)"`, ...; never the path itself), and the `remove`
+keys the header does not have. Only whole strings are recognised as paths, so free text (`"notes"`, the
+description) is left for you to check.
+
+```julia
+r = cleanAtlas("run.jsonl.gz", "shared.jsonl.gz"; remove = ["notes"])
+r.removed        # ["user", "user_full_name", "script", "notes"]
 ```
 
 ## Relabeling
@@ -353,7 +385,7 @@ write("map.svg", picture)
 
 A picture of one map (an atlas `Map`, or its districting), colored as the viewer colors it. Keywords: `width`,
 `borders`, `county_lines`, `districts` (the plan's number of districts, which sets the colors above 20) and
-`title`. District numbers are used as stored.
+`title`. District numbers are used as stored. Returns a `MapSVG` (public).
 
 ### `viewMaps`
 
@@ -364,7 +396,7 @@ writeAtlasViewer(maps, g, "view.html")                 # the same, returning a V
 ```
 
 The viewer for a vector of `Map`s or districtings already in memory, with the district numbers matched from map to
-map (`align`, `population_file` and the other keywords as in `writeAtlasViewer`). In a notebook, click in the frame
+map (`align`, `population_file` and the other keywords as in `writeAtlasViewer`). Returns a `ViewerPage` (public). In a notebook, click in the frame
 before using the keys.
 
 ### `districtsByRow`
@@ -397,7 +429,8 @@ g = loadViewerGeometry("grid_graph_10_by_10.json"; key = "node_name")
 The outlines, county lines and key lookup of a viewer. A shapefile's outlines are simplified to within
 `tolerance` (0.5 of the 1600 screen units across the map), neighbors keeping a shared border; a graph's nodes become
 their Voronoi cells with respect to their neighbors, so the shapes follow the node positions given. `county_column`
-defaults to a column named `county` in any capitalization, and `""` turns county lines off.
+defaults to a column named `county` in any capitalization, and `""` turns county lines off. With several `key`
+columns, a map may also name a unit by their values joined with `key_join` (default `"_"`, as in `"DAVIDSON_18"`).
 
 ## Writers
 

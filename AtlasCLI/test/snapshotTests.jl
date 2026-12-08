@@ -17,7 +17,7 @@ import JSON
 const SNAPSHOTS = joinpath(@__DIR__, "snapshots")
 const REPO = normpath(joinpath(@__DIR__, "..", ".."))
 const EXAMPLES = joinpath(REPO, "examples")
-const PRINTED_MAX = 16_384      # bytes of printed text kept in full
+const PRINTED_MAX = 32_768      # bytes of printed text kept in full (the top-level help is ~19 KB)
 const RTOL = 1e-12              # numbers in printed text
 const SUM_RTOL = 1e-9           # the sums of a file's floats
 
@@ -161,6 +161,9 @@ function snapshotCases()
     case("list-nodes_map2", [G4, MS12], ["list-nodes", G4, "--map", "2"], ["list-nodes", MS12, "--map", "3"])
     case("convert", [CT, MS12], ["convert", CT, "ct_v2.jsonl.gz", "--to", "2"],
          ["convert", "ct_v2.jsonl.gz", "ct_v1.jsonl", "--to", "1"], ["convert", MS12, "ms_v2.jsonl", "--quiet"])
+    case("clean", [META, CT, MS12], ["clean", META, "m.jsonl.gz"], ["clean", CT, "ct.jsonl"],
+         ["clean", MS12, "ms.jsonl.gz"], ["clean", META, "k.jsonl", "--remove", "notes,run_label,nope", "--keep",
+                                         "script", "--quiet"])
     case("relabel_grid", [G4], ["relabel", G4, "out.jsonl.gz", "--quiet"],
          ["relabel", G4, "first.jsonl", "--first-map", "--quiet"])
     case("relabel_ms", [MS], ["relabel", MS, "out.jsonl.gz", MSGRAPH, "--quiet"])
@@ -220,7 +223,7 @@ function snapshotCases()
          ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--max-maps", "5", "-o", "capped.html", "--quiet"])
     # The help of every subcommand (a case each, so each stays short enough to be kept in full), and the version.
     case("help", String[], ["--help"], ["--version"])
-    for c in ["info", "convert", "list-map-data", "list-nodes", "relabel", "add", "extract-map-data",
+    for c in ["info", "convert", "clean", "list-map-data", "list-nodes", "relabel", "add", "extract-map-data",
               "extract-map-data-histogram", "summarize-map-data", "extract-assignments", "view", "movie"]
         case("help_$c", String[], [c, "--help"])
     end
@@ -253,7 +256,8 @@ function snapshotCases()
          ["movie", CT, "--key", "NAME"], ["movie", CT, "--geo", CTSHAPES],
          ["movie", CT, "--geo", CTSHAPES, "--key", "NAME", "-o", "x.avi"],
          ["movie", CT, "--geo", CTSHAPES, "--key", "NAME", "--align", "last"],
-         ["movie", CT, "--geo", CTSHAPES, "--key", "NAME", "--show", "x", "--no-caption"])
+         ["movie", CT, "--geo", CTSHAPES, "--key", "NAME", "--show", "x", "--no-caption"],
+         ["clean", CT, "c.jsonl", "--remove", "user", "--keep", "user"])
     v2 = "v2_" .* (CT, MS, MS12, G4)
     case("v2_relabel", [v2[4], v2[2], v2[3]], ["relabel", v2[4], "g.jsonl.gz", "--first-map", "--quiet"],
          ["relabel", v2[2], "m.jsonl", MSGRAPH, "--quiet"],
@@ -271,6 +275,7 @@ function snapshotCases()
     case("v2_convert", [v2[1]], ["convert", v2[1], "back.jsonl", "--to", "1"])
     case("v2_view", [v2[1]], ["view", v2[1], "--geo", CTSHAPES, "--key", "NAME", "--every", "10", "-o", "every.html",
                               "--quiet"])
+    case("v2_clean", [v2[1]], ["clean", v2[1], "c.jsonl.gz"])
     return cases
 end
 

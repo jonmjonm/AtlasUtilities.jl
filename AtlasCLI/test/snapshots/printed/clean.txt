@@ -1,0 +1,14 @@
+$ mapatlas clean cycleWalk_ct_metadata.jsonl.gz m.jsonl.gz
+cleaned 1 maps (format v1): m.jsonl.gz
+  removed: user, user_full_name, script
+[exit 0]
+$ mapatlas clean cycleWalk_ct_slice.jsonl.gz ct.jsonl
+cleaned 41 maps (format v1): ct.jsonl
+  removed: user, user_full_name, script
+[exit 0]
+$ mapatlas clean atlas_measureID12.jsonl.gz ms.jsonl.gz
+cleaned 100 maps (format v1): ms.jsonl.gz
+  removed: nothing
+[exit 0]
+$ mapatlas clean cycleWalk_ct_metadata.jsonl.gz k.jsonl --remove notes,run_label,nope --keep script --quiet
+[exit 0]

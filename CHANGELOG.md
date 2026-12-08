@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Cleaning an atlas for sharing
+
+- New `mapatlas clean` (library: `cleanAtlas`): a copy of an atlas without the personal information in its header.
+  It takes out who ran it (`user`, `user_full_name`), the embedded sources (`script`, `script_includes`,
+  `toml_config`) and directories (`script_name` and `toml_config_file` become bare file names, and absolute paths
+  anywhere in the header are cut to file names). `--keep-script` and `--keep-config` keep the sources;
+  `--remove` and `--keep` name more keys to take out or to leave. The maps are copied byte for byte, so the copy
+  keeps the format version.
+
 ### Map viewer
 
 - New `mapatlas view <atlas> --geo <file> --key <columns>`: writes one self-contained web page that shows the maps
