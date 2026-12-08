@@ -35,6 +35,8 @@ jobs:
         with:
           version: ${{ matrix.julia-version }}
       - uses: julia-actions/cache@v2
+      - name: Install ffmpeg (the movie tests make real movies where it is present)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - uses: julia-actions/julia-runtest@v1   # collects coverage (its default)
       - uses: julia-actions/julia-processcoverage@v1
         with:
@@ -63,8 +65,8 @@ jobs:
         with:
           version: ${{ matrix.julia-version }}
       - uses: julia-actions/cache@v2
-      - name: Install zsh (the tests check that the zsh completion script parses)
-        run: sudo apt-get update && sudo apt-get install -y zsh
+      - name: Install zsh (the tests check that the zsh completion script parses) and ffmpeg (they make movies)
+        run: sudo apt-get update && sudo apt-get install -y zsh ffmpeg
       - uses: julia-actions/julia-runtest@v1
         with:
           project: AtlasCLI

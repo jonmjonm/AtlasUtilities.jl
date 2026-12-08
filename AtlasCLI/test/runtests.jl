@@ -16,4 +16,6 @@ include("cliTests.jl")
 include("versionsTests.jl")
 include("completionTests.jl")
 include("snapshotTests.jl")
+include("movieTests.jl")
+include("serveTests.jl")      # after snapshotTests, which defines REPO
 include("aquaTests.jl")

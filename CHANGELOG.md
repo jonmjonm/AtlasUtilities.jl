@@ -11,6 +11,16 @@
   told otherwise (`--every`, `--range`, `--max-maps`).
 - New exported library functions `writeAtlasViewer`, `loadViewerGeometry` and the type `ViewerGeometry`.
   Reading shapefiles needs `using Shapefile` (a new package extension).
+- `mapatlas view --serve` (library: `serveAtlasViewer`) serves the same page from this computer instead of writing
+  it, showing the maps while the atlas is still being read, with no limit on their number. It listens on
+  127.0.0.1 only and answers only requests carrying the random token in the printed address. Maps are kept in
+  memory. The core library gains two standard-library dependencies, `Sockets` and `Random`.
+- The installed `mapatlas view` runs with 4 threads unless `JULIA_NUM_THREADS` is set (reinstall to get this).
+- For maps in memory: `mapSVG(geometry, map)`, a picture of one map; `viewMaps(maps, geometry)`, the viewer in a
+  notebook (`writeAtlasViewer` also takes a vector of maps); and `districtsByRow(geometry, map)`, the district of
+  every shape.
+- New `mapatlas movie` (library: `writeAtlasMovie`): a movie of the maps, `.mp4` or `.gif`, with an optional caption
+  giving the map number and one data field. It needs the program ffmpeg; no Julia package is added.
 
 ### Log map weights
 

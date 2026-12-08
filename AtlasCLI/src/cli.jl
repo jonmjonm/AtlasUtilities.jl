@@ -7,16 +7,18 @@ const LIBRARY_FUNCTIONS = Set(["atlasInfo", "listMapData", "listNodes", "extract
                                "mapDataHistograms", "writeHistograms", "summarizeMapData", "assignmentMatrix",
                                "extractMapData", "extractAssignments", "addMapData", "WriterSet", "computeWriters",
                                "loadGraph", "listWriters", "listWriterDetails", "mapWeightScale",
-                               "recordedLogZ", "writeAtlasViewer", "loadViewerGeometry"])
+                               "recordedLogZ", "writeAtlasViewer", "serveAtlasViewer", "loadViewerGeometry",
+                               "writeAtlasMovie"])
 
 # Library keywords as the command's flags: `max_maps = 5` -> `--max-maps 5`, `overwrite = true` -> `--overwrite`.
 const KEYWORD_FLAGS = Dict(k => "--" * replace(k, '_' => '-') for k in
     ["graph", "config", "pop_col", "node_col", "area_col", "border_col", "edge_perimeter_col", "node_data",
      "vote_cols", "overwrite", "force", "max_maps", "burn_in", "map", "first_map", "population_attr", "bin_range",
      "bin_num", "bins", "moment_powers", "integer", "keep_partial", "log_weights", "every", "range", "key",
-     "key_join", "county_column", "align", "title"])
+     "key_join", "county_column", "align", "title", "port", "fps", "width", "max_frames"])
 KEYWORD_FLAGS["population_file"] = "--weight-population"
 KEYWORD_FLAGS["writers"] = "--add"
+KEYWORD_FLAGS["field"] = "--show"
 
 """
     cliMessage(msg, command) -> String
@@ -112,10 +114,54 @@ printViewerSummary(r) =
                     "within max_maps; give every or a range, or max_maps = 0," =>
                     "within --max-maps; give --every or --range, or --max-maps 0,"))
 
-"Open the file at `path` with the system's default program."
-function openInBrowser(path::AbstractString)
+"""
+Serve the viewer until Ctrl-C (`mapatlas view --serve`), printing the address, and the tunnel to it when run on
+another computer.
+"""
+function serveViewer(atlas, geo; port, browser, quiet, kwargs...)
+    serveAtlasViewer(atlas, geo; port, kwargs..., ready = function (server)
+        if quiet
+            println(server.url)
+        else
+            println("serving $(basename(atlas)) at ", server.url)
+            if haskey(ENV, "SSH_CONNECTION") || haskey(ENV, "SLURM_JOB_ID")
+                println("from your own computer, first run:  ssh -L $(server.port):127.0.0.1:$(server.port) ",
+                        gethostname())
+            end
+            println("reading with $(Threads.nthreads()) thread", Threads.nthreads() == 1 ? "" : "s",
+                    "; Ctrl-C to stop")
+        end
+        flush(stdout)
+        browser && openInBrowser(server.url)
+        endOnInterrupt()
+    end)
+    return nothing
+end
+
+"""
+Let Ctrl-C end the process, as it does most commands. The maps are in memory, so there is nothing to tidy. Julia's
+own handling is not usable here: its `InterruptException` reaches whichever task happens to be running, and may be
+lost, and exiting on the signal prints a crash report.
+"""
+function endOnInterrupt()
+    if Sys.iswindows()
+        Base.exit_on_sigint(true)
+    else
+        ccall(:signal, Ptr{Cvoid}, (Cint, Ptr{Cvoid}), Base.SIGINT, C_NULL)      # C_NULL: the system default
+    end
+    return nothing
+end
+
+"What `mapatlas movie` reports when done: the library's summary, naming flags."
+printMovieSummary(r) =
+    println(replace(sprint(show, MIME"text/plain"(), r),
+                    "within max_frames; give every or a range, or max_frames = 0," =>
+                    "within --max-frames; give --every or --range, or --max-frames 0,"))
+
+"Open a file or an address with the system's default program."
+function openInBrowser(target::AbstractString)
     opener = Sys.isapple() ? "open" : Sys.iswindows() ? "explorer" : "xdg-open"
-    Sys.which(opener) === nothing && return println("could not open a browser; open $path yourself")
-    run(`$opener $(abspath(path))`; wait = false)
+    Sys.which(opener) === nothing && return println("could not open a browser; open $target yourself")
+    run(`$opener $(occursin("://", target) ? target : abspath(target))`; wait = false)
     return nothing
 end

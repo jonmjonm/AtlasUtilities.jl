@@ -1,5 +1,6 @@
 # viewer.jl -- writing the static map viewer (`writeAtlasViewer`, `mapatlas view`): one self-contained HTML file
-# holding the page (src/viewer/), the geometry and every map shown.
+# holding the page (src/viewer/), the geometry and every map shown. The page and what goes in it are shared with
+# the live viewer (serve.jl).
 
 const VIEWER_DIR = joinpath(@__DIR__, "viewer")
 function viewerAsset(name)
@@ -133,6 +134,22 @@ function selectMaps(total::Int; every::Integer = 1, range = nothing, max_maps::I
     return lo:stride:hi, stride > every
 end
 
+"The page, holding `config` and the geometry `shapes`, and the packed maps and metadata (empty when served)."
+function viewerPage(title::AbstractString, config, shapes, maps, meta)
+    return replace(VIEWER_HTML, "__TITLE__" => htmlEscape(title), "__CSS__" => VIEWER_CSS, "__JS__" => VIEWER_JS,
+                   "__CONFIG__" => scriptJSON(config), "__GEOMETRY__" => shapes, "__MAPS__" => maps,
+                   "__META__" => meta)
+end
+
+"Check the inputs of a viewer and return its geometry, loading it if `geometry` is a path."
+function viewerInputs(atlas, geometry; key, county_column, key_join, align, caller)
+    align in (:previous, :first, :none) || error("$caller: align = $(repr(align)) must be previous, first or none.")
+    isfile(atlas) || error("$caller: \"$atlas\" does not exist.")
+    geometry isa ViewerGeometry && return geometry
+    isgiven(key) || error("$caller: key = is needed, naming the column(s) of the geometry that match the atlas.")
+    return loadViewerGeometry(geometry; key, county_column, key_join)
+end
+
 """
     writeAtlasViewer(atlas, geometry, out; key = nothing, every = 1, range = nothing, max_maps = 20_000,
                      align = :previous, county_column = nothing, key_join = "_", title = nothing,
@@ -162,17 +179,11 @@ function writeAtlasViewer(atlas::AbstractString, geometry::Union{AbstractString,
                           population_attr::OptString = nothing, cores::Int = Threads.nthreads(),
                           progress::Bool = false, keep_partial::Bool = false, starting = nothing)
     caller = "writeAtlasViewer"
-    align in (:previous, :first, :none) || error("$caller: align = $(repr(align)) must be previous, first or none.")
-    isfile(atlas) || error("$caller: \"$atlas\" does not exist.")
     for input in (atlas, geometry)
         input isa AbstractString && ispath(out) && ispath(input) && samefile(out, input) &&
             error("$caller: the output $out is the input $input.")
     end
-    g = geometry
-    if g isa AbstractString
-        isgiven(key) || error("$caller: key = is needed, naming the column(s) of the geometry that match the atlas.")
-        g = loadViewerGeometry(geometry; key, county_column, key_join)
-    end
+    g = viewerInputs(atlas, geometry; key, county_column, key_join, align, caller)
     total = countMaps(atlas)
     select, thinned = selectMaps(total; every, range, max_maps, caller)
     scale = openAtlas(a -> mapWeightScale(a; caller), String(atlas))
@@ -189,14 +200,9 @@ function writeAtlasViewer(atlas::AbstractString, geometry::Union{AbstractString,
             function assemble()
                 config = (; mode = "embedded", total = shown, atlasMaps = total, first = first(select),
                           stride = step(select), rows = nrows(g), districts, bytesPerRow = bytesPerRow(districts),
-                          weights = string(scale), align = string(align))
+                          weights = string(scale), align = string(align), colors = districtColors(districts))
                 name = title === nothing ? basename(atlas) : String(title)
-                open(tmp, "w") do io
-                    write(io, replace(VIEWER_HTML, "__TITLE__" => htmlEscape(name), "__CSS__" => VIEWER_CSS,
-                                      "__JS__" => VIEWER_JS, "__CONFIG__" => scriptJSON(config),
-                                      "__GEOMETRY__" => shapes, "__MAPS__" => base64(read(mapsFile)),
-                                      "__META__" => base64(read(metaFile))))
-                end
+                write(tmp, viewerPage(name, config, shapes, base64(read(mapsFile)), base64(read(metaFile))))
             end
             try
                 encoder = encodeAtlas(atlas, g; select, align, population_file, population_attr, cores,

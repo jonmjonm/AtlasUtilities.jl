@@ -22,10 +22,12 @@ const RTOL = 1e-12              # numbers in printed text
 const SUM_RTOL = 1e-9           # the sums of a file's floats
 
 # What may differ between two runs of the same code: the date of a run (`about.md`, the "added map data" entry),
-# the AtlasUtilities version in that entry, and a log message's source line. Colors are removed.
+# the AtlasUtilities version in that entry, the CycleWalk version `add --list-writers` names (a new release must
+# not fail the tests), and a log message's source line. Colors are removed.
 const MASKS = [r"(\*\*Extraction date:\*\* )\S+" => s"\1<date>",
                r"(\"date\": ?)\"\d{4}-\d\d-\d\dT[\d:.]+\"" => s"\1\"<date>\"",
                r"(\"version\": ?)\"\d+\.\d+\.\d+[^\"]*\"" => s"\1\"<version>\"",
+               r"\(CycleWalk \d+\.\d+\.\d+\)" => "(CycleWalk <version>)",
                r"(└ @ \S+) .*" => s"\1 <source>",
                r"\(\d+(?:\.\d+)? [kM]B\)" => "(<size>)",                     # a viewer page, which any edit of
                r"roughly \d+(?:\.\d+)? MB" => "roughly <size>",              # the page changes
@@ -219,7 +221,7 @@ function snapshotCases()
     # The help of every subcommand (a case each, so each stays short enough to be kept in full), and the version.
     case("help", String[], ["--help"], ["--version"])
     for c in ["info", "convert", "list-map-data", "list-nodes", "relabel", "add", "extract-map-data",
-              "extract-map-data-histogram", "summarize-map-data", "extract-assignments", "view"]
+              "extract-map-data-histogram", "summarize-map-data", "extract-assignments", "view", "movie"]
         case("help_$c", String[], [c, "--help"])
     end
     # Errors meant for the user.
@@ -243,7 +245,15 @@ function snapshotCases()
          ["view", CT, "--geo", CTSHAPES, "--key", "NOPE"],
          ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--range", "9:2"],
          ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--align", "last"],
-         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--every", "0"])
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--every", "0"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--port", "8000"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--serve", "-o", "x.html"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--serve", "--max-maps", "5"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NOPE", "--serve"],
+         ["movie", CT, "--key", "NAME"], ["movie", CT, "--geo", CTSHAPES],
+         ["movie", CT, "--geo", CTSHAPES, "--key", "NAME", "-o", "x.avi"],
+         ["movie", CT, "--geo", CTSHAPES, "--key", "NAME", "--align", "last"],
+         ["movie", CT, "--geo", CTSHAPES, "--key", "NAME", "--show", "x", "--no-caption"])
     v2 = "v2_" .* (CT, MS, MS12, G4)
     case("v2_relabel", [v2[4], v2[2], v2[3]], ["relabel", v2[4], "g.jsonl.gz", "--first-map", "--quiet"],
          ["relabel", v2[2], "m.jsonl", MSGRAPH, "--quiet"],

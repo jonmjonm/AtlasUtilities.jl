@@ -200,12 +200,12 @@ end
 Read the maps of the atlas at `atlas` (format v1 or v2) whose numbers (counted from 1) are in the range `select`,
 in order, and call `f(bytes, metadata)` on each (see [`encodeMap!`](@ref)). Maps not selected are not parsed. The
 selected ones are parsed and their keys looked up on `cores` tasks. Returns the encoder, whose `report` says how
-the keys matched. Errors when no map is selected, or no key of the first one matches the geometry.
+the keys matched, and sets `counted[]` to the number of maps read from the file. Errors when no map is selected, or no key of the first one matches the geometry.
 """
 function encodeAtlas(f, atlas::AbstractString, g::ViewerGeometry; select::AbstractRange{Int} = 1:typemax(Int),
                      align::Symbol = :previous, population_file::OptString = nothing,
                      population_attr::OptString = nothing, cores::Int = Threads.nthreads(),
-                     caller::AbstractString = "encodeAtlas")
+                     caller::AbstractString = "encodeAtlas", counted::Ref{Int} = Ref(0))
     population = nothing
     if isgiven(population_file)
         isgiven(population_attr) || error("$caller: population_file = needs population_attr =, the attribute name.")
@@ -240,6 +240,7 @@ function encodeAtlas(f, atlas::AbstractString, g::ViewerGeometry; select::Abstra
                 catch e
                     CapturedError(locateMapError(e, String(atlas), numbers[i]))
                 end
+                yield()                                  # for a server answering while this reads
             end
             for r in resolved                            # in order, so a failure keeps the maps before it
                 raiseCaptured(r)
@@ -251,6 +252,7 @@ function encodeAtlas(f, atlas::AbstractString, g::ViewerGeometry; select::Abstra
                 f(encodeMap!(encoder, r)...)
             end
         end
+        counted[] = k
         encoder === nothing && error("$caller: no map of $atlas was selected.")
         return encoder
     finally

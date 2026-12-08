@@ -6,6 +6,8 @@ using AtlasUtilities: ViewerEncoder, resolveMap, encodeMap!, encodeAtlas, keyLoo
                       nvertices, readJSONFile, jsonKeyString
 using Shapefile
 using Base64
+using Downloads
+using Sockets
 using AtlasUtilities: base64, selectMaps
 import JSON
 
@@ -366,6 +368,209 @@ allRings(g) = [r for row in g.outlines for r in row]
             @test_throws ErrorException writeAtlasViewer(atlas, gridGraph, atlas; key = "node_name")
             @test_throws ErrorException writeAtlasViewer(atlas, gridGraph, out)            # no key
             @test_throws ErrorException writeAtlasViewer(atlas, gridGraph, out; key = "node_name", align = :x)
+        end
+    end
+
+    "GET (or `method`) `path` of `server`, with its token unless `token` says otherwise: (status, bytes)."
+    function request(server, path; query = "", token = server.token, method = "GET")
+        out = IOBuffer()
+        r = Downloads.request("http://127.0.0.1:$(server.port)$path?t=$token$query"; output = out, method,
+                              throw = false, timeout = 60)
+        return r.status, take!(out)
+    end
+    json(server, path; query = "") = JSON.parse(String(request(server, path; query)[2]))
+
+    "The status of `server` once it has finished reading."
+    function finished(server)
+        for _ in 1:600
+            status = json(server, "/status")
+            status["done"] && return status
+            sleep(0.05)
+        end
+        error("the server did not finish reading")
+    end
+
+    @testset "the live server serves what the page file holds" begin
+        mktempdir() do dir
+            data = k -> Dict{String,Any}("score" => k / 3, "a b&c" => k, "per" => [k, 2k], "note" => "n$k")
+            n = 1300                                             # more than one batch, more than one fetch
+            atlas = gridAtlas(joinpath(dir, "g.jsonl.gz"), n; data)
+            out = joinpath(dir, "g.html")
+            writeAtlasViewer(atlas, gridGraph, out; key = "node_name")
+            page = pageData(out)
+            ready = Ref{Any}(nothing)
+            server = serveAtlasViewer(atlas, gridGraph; key = "node_name", block = false,
+                                      ready = s -> (ready[] = s))
+            try
+                @test ready[] === server && isopen(server)
+                @test server.url == "http://127.0.0.1:$(server.port)/?t=$(server.token)"
+                @test length(server.token) == 32
+                status = finished(server)
+                @test status["read"] == n && status["atlasMaps"] == n && status["error"] === nothing
+                @test status["fields"] == ["a b&c", "score"]
+                maps = reduce(vcat, (request(server, "/maps"; query = "&from=$f&count=1000")[2] for f in (0, 1000)))
+                @test maps == page.maps
+                meta = [json(server, "/meta"; query = "&from=$f&count=1000") for f in (0, 1000)]
+                @test reduce(vcat, meta) == page.meta
+                @test request(server, "/maps"; query = "&from=5&count=2")[2] == page.maps[501:700]
+                @test length(request(server, "/maps"; query = "&from=0&count=99999")[2]) == 100 * 1024
+                @test isempty(request(server, "/maps"; query = "&from=$n&count=5")[2])
+                @test json(server, "/meta"; query = "&from=$n&count=5") == []
+                @test json(server, "/series"; query = "&field=a%20b%26c") == 1:n
+                @test json(server, "/series") == Float64.(1:n)               # no field: the weights
+                @test request(server, "/series"; query = "&field=per")[1] == 404
+
+                status_, body = request(server, "/")
+                html = String(body)
+                @test status_ == 200 && occursin("\"mode\":\"live\"", html)
+                @test occursin("<script type=\"application/octet-stream\" id=\"maps-data\"></script>", html)
+
+                # Nothing is answered without the token, and only GET.
+                for path in ("/", "/status", "/maps", "/meta", "/series")
+                    @test request(server, path; token = "0"^32)[1] == 403
+                end
+                @test request(server, "/status"; method = "POST")[1] == 405
+                @test request(server, "/nothing")[1] == 404
+                @test request(server, "/maps"; query = "&from=-1&count=1")[1] == 400
+                @test request(server, "/meta"; query = "&from=0")[1] == 400
+
+                # A request that is not HTTP, or never ends, gets no answer and breaks nothing.
+                sock = connect(ip"127.0.0.1", server.port)
+                write(sock, "x"^20_000)
+                @test isempty(try read(sock) catch e; e isa Base.IOError ? UInt8[] : rethrow() end)
+                close(sock)
+                @test request(server, "/status")[1] == 200
+
+                @test_throws ErrorException serveAtlasViewer(atlas, gridGraph; key = "node_name", block = false,
+                                                             port = server.port)
+            finally
+                close(server)
+            end
+            @test !isopen(server)
+            wait(server)
+            close(server)                                        # closing twice is fine
+            @test sort(readdir(dir)) == ["g.html", "g.jsonl.gz"]
+        end
+    end
+
+    @testset "the live server: formats, selections and failures" begin
+        mktempdir() do dir
+            served(atlas; kwargs...) = begin
+                server = serveAtlasViewer(atlas, gridGraph; key = "node_name", block = false, kwargs...)
+                try
+                    status = finished(server)
+                    return status, request(server, "/maps"; query = "&from=0&count=1000")[2],
+                           json(server, "/meta"; query = "&from=0&count=1000")
+                finally
+                    close(server)
+                end
+            end
+            v1 = gridAtlas(joinpath(dir, "g1.jsonl"), 12)
+            v2 = gridAtlas(joinpath(dir, "g2.jsonl"), 12; formatVersion = 2)
+            @test served(v1)[2:3] == served(v2)[2:3]
+            status, maps, meta = served(v1; every = 4, range = 3:11)
+            @test status["read"] == 3 && status["atlasMaps"] == 12 && length(maps) == 300
+            @test [m["name"] for m in meta] == ["step3", "step7", "step11"]
+            @test served(v1; every = 5)[1]["atlasMaps"] == 12
+
+            @test_throws ErrorException served(v1; range = 20:30)
+            @test_throws ErrorException served(v1; every = 0)
+            @test_throws ErrorException served(v1; align = :x)
+            @test_throws ErrorException served(v1; port = 70_000)
+            @test_throws ErrorException serveAtlasViewer(v1, gridGraph; block = false)           # no key
+            wrong = try serveAtlasViewer(v1, gridGraph; key = "county", block = false); nothing catch e; e end
+            @test wrong !== nothing && occursin("no node of the atlas matches", sprint(showerror, wrong))
+
+            lines = readlines(v1)
+            lines[3 + 4] = lines[3 + 4][1:40]                    # damage map 4: the ones before stay viewable
+            damaged = joinpath(dir, "damaged.jsonl")
+            write(damaged, join(lines, "\n") * "\n")
+            status, maps, _ = @test_logs (:error, r"reading stopped") match_mode = :any served(damaged)
+            @test status["read"] == 3 && length(maps) == 300 && occursin("map 4", status["error"])
+        end
+    end
+
+    @testset "closing while reading stops the reader" begin
+        mktempdir() do dir
+            atlas = gridAtlas(joinpath(dir, "g.jsonl.gz"), 20_000)
+            server = serveAtlasViewer(atlas, gridGraph; key = "node_name", block = false)
+            close(server)
+            @test istaskdone(server.reader) && server.store.failure === nothing
+        end
+    end
+
+    @testset "district colors" begin
+        colors = AtlasUtilities.districtColors
+        @test colors(2) == AtlasUtilities.PALETTE[1:2] && length(colors(20)) == 20 == length(unique(colors(20)))
+        @test length(colors(120)) == 120 == length(unique(colors(120)))
+        @test all(c -> occursin(r"^#[0-9a-f]{6}$", c), colors(300))
+        @test AtlasUtilities.hslColor(0, 1.0, 0.5) == "#ff0000" && AtlasUtilities.hslColor(120, 1.0, 0.25) == "#008000"
+    end
+
+    # Rows 0-4 of the grid in district 1, the rest in district 2; and the same with the numbers swapped.
+    top = Districting(("($r,$c)",) => r < 5 ? 1 : 2 for r in 0:9 for c in 0:9)
+    swapped = Districting(k => 3 - v for (k, v) in top)
+
+    @testset "districtsByRow" begin
+        g = loadViewerGeometry(gridGraph; key = "node_name")
+        labels = districtsByRow(g, top)
+        @test length(labels) == 100 && sort(unique(labels)) == [1, 2]
+        @test all(labels[r] == top[(g.keys[r][1],)] for r in 1:100)
+        @test districtsByRow(g, Map("m", top, 1.0, Dict{String,Any}())) == labels
+        @test count(==(0), districtsByRow(g, Districting(("(0,0)",) => 1))) == 99
+        @test_throws ErrorException districtsByRow(g, Districting(("nowhere",) => 1))
+    end
+
+    @testset "mapSVG" begin
+        g = loadViewerGeometry(gridGraph; key = "node_name")
+        picture = mapSVG(g, top; width = 500, title = "a < b")
+        svg = picture.svg
+        @test (picture.units, picture.districts) == (100, 2)
+        @test sprint(show, MIME"image/svg+xml"(), picture) == svg && occursin("100 units", sprint(show, picture))
+        @test startswith(svg, "<svg xmlns=") && endswith(svg, "</svg>\n") && occursin("width=\"500\"", svg)
+        @test occursin("<title>a &lt; b</title>", svg)
+        @test count("fill=\"#4e79a7\"", svg) == 1 && count("fill=\"#f28e2b\"", svg) == 1
+        @test count("stroke-opacity=\"0.22\"", svg) == 1 && count("stroke-opacity=\"0.8\"", svg) == 1
+        plain = mapSVG(g, top; borders = false, county_lines = false).svg
+        @test !occursin("stroke-opacity", plain)
+        @test occursin("#e4e4e4", mapSVG(g, Districting(("(0,0)",) => 1)).svg)
+        @test mapSVG(g, top; districts = 40).districts == 40
+        @test_throws ErrorException mapSVG(g, top; districts = 1)
+        @test_throws ErrorException mapSVG(g, top; width = 0)
+        mktempdir() do dir
+            path = joinpath(dir, "map.svg")
+            write(path, picture)
+            @test read(path, String) == svg
+        end
+    end
+
+    @testset "the viewer for maps in memory" begin
+        mktempdir() do dir
+            maps = [Map("a", top, 2.0, Dict{String,Any}("per" => [1, 2])),
+                    Map("b", swapped, 1.0, Dict{String,Any}("per" => [3, 4]))]
+            out = joinpath(dir, "m.html")
+            r = writeAtlasViewer(maps, gridGraph, out; key = "node_name")
+            @test (r.maps, r.districts, r.rows) == (2, 2, 100) && r.bytes == filesize(out)
+            data = pageData(out)
+            @test data.config["total"] == 2 && data.config["colors"] == ["#4e79a7", "#f28e2b"]
+            @test data.maps[1:100] == data.maps[101:200]                  # aligned
+            @test [m["name"] for m in data.meta] == ["a", "b"] && data.meta[2]["data"]["per"] == [4, 3]
+
+            page = viewMaps([top, swapped], gridGraph; key = "node_name", align = :none, height = 321)
+            @test page.maps == 2 && occursin("2 maps", sprint(show, page))
+            file = joinpath(dir, "p.html")
+            write(file, page)
+            data = pageData(file)
+            @test data.maps[1:100] != data.maps[101:200]                  # numbers as stored
+            @test [m["name"] for m in data.meta] == ["map 1", "map 2"]
+            frame = sprint(show, MIME"text/html"(), page)
+            @test startswith(frame, "<iframe ") && endswith(frame, "></iframe>") && occursin("height:321px", frame)
+            source = match(r"srcdoc=\"([^\"]*)\"", frame)[1]
+            @test replace(source, "&quot;" => "\"", "&amp;" => "&") == page.html
+
+            @test_throws ErrorException viewMaps([], gridGraph; key = "node_name")
+            @test_throws ErrorException viewMaps([top], gridGraph)
+            @test_throws ErrorException viewMaps([top], gridGraph; key = "node_name", align = :x)
         end
     end
 end

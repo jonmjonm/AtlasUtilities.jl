@@ -52,18 +52,27 @@ Options
 
   --population-attr <name>                                  the population attribute for --weight-population.
 
+  --port <n>                                                with --serve, the port to listen on (default: any
+                                                            free one).
+
 
 
 Flags
 
   --no-county-lines                                         draw no county lines.
 
-  --open                                                    open the page in the default web browser when written.
+  --open                                                    open the page in the default web browser.
 
-  --quiet                                                   print nothing.
+  --quiet                                                   print nothing (with --serve, only the address).
 
   --keep-partial                                            if a damaged map stops the command, keep a page of the maps
                                                             before it, as OUT.incomplete.html.
+
+  --serve                                                   serve the page instead of writing it. Every selected map is
+                                                            shown, whatever the size of the atlas, and is kept in memory
+                                                            (about 3 kB a map for a state of 2,650 precincts). --
+                                                            output, --max-maps and --keep-
+                                                            partial do not apply.
 
   -h, --help                                                Print this help message.
 [exit 0]

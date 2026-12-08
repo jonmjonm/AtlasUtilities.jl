@@ -9,8 +9,12 @@ using AtlasUtilities
                 :mapDataHistograms, :writeHistograms, :summarizeMapData, :assignmentMatrix, :extractMapData,
                 :extractAssignments, :MapDataSummary, :FieldSummary,
                 :addMapData, :WriterSet, :computeWriters, :writerFields, :listWriters,
-                :ViewerGeometry, :loadViewerGeometry, :writeAtlasViewer]
-    public_only = [:nodeIdString, :atlasHeaderInfo, :listWriterDetails, :loadGraph, :MapWeights, :ViewerSummary]
+                :ViewerGeometry, :loadViewerGeometry, :writeAtlasViewer,
+                :serveAtlasViewer, :districtsByRow, :mapSVG, :viewMaps,
+                :writeAtlasMovie]
+    public_only = [:nodeIdString, :atlasHeaderInfo, :listWriterDetails, :loadGraph, :MapWeights, :ViewerSummary,
+                   :ViewerServer, :MapSVG,
+                   :ViewerPage, :MovieSummary]
 
     @test sort(filter(n -> Base.isexported(AtlasUtilities, n) && n != :AtlasUtilities,
                       names(AtlasUtilities))) == sort(exported)

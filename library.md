@@ -321,6 +321,72 @@ the maps are read through with the number of maps and an estimate of the size. R
 the maps shown, the step between them, the page's size, how the node keys matched and which data fields were left
 out. The page is written under a temporary name and moved into place when complete.
 
+### `serveAtlasViewer`
+
+```julia
+using AtlasUtilities, Shapefile
+serveAtlasViewer("run.jsonl.gz", "precincts.zip"; key = "county,prec_id",
+                 ready = s -> println(s.url))                              # until Ctrl-C
+
+server = serveAtlasViewer("run.jsonl.gz", "precincts.zip"; key = "county,prec_id", block = false)
+server.url                       # open this in a browser
+close(server)
+```
+
+The same page served from this computer, for atlases too large for a file or to look at before a run is read
+through. Keywords as in `writeAtlasViewer` (`key`, `every`, `range`, `align`, `county_column`, `key_join`,
+`title`, `population_file`/`population_attr`, `cores`), plus `port` (0: any free one), `ready`, called with the
+server once the first map is read, and `block`. It returns once the first map has been read (`block = false`), so a
+geometry or key that does not fit the atlas errors in the caller. A damaged map later on stops the reading; the
+maps before it stay viewable and the page says why. The `ViewerServer` (public) has `url` and `port`; `close`,
+`isopen` and `wait` work on it. Run Julia with a few threads (`-t 4`) for faster reading.
+In a Julia session, Ctrl-C usually stops a blocking server but Julia does not guarantee which task receives it; with
+`block = false`, `close(server)` always works.
+
+### `mapSVG`
+
+```julia
+g = loadViewerGeometry("precincts.zip"; key = "county,prec_id")
+picture = mapSVG(g, map; width = 800)     # shows inline in a notebook
+write("map.svg", picture)
+```
+
+A picture of one map (an atlas `Map`, or its districting), colored as the viewer colors it. Keywords: `width`,
+`borders`, `county_lines`, `districts` (the plan's number of districts, which sets the colors above 20) and
+`title`. District numbers are used as stored.
+
+### `viewMaps`
+
+```julia
+viewMaps(maps, g; height = 600)                        # the viewer, in a notebook cell
+write("view.html", viewMaps(maps, g))
+writeAtlasViewer(maps, g, "view.html")                 # the same, returning a ViewerSummary
+```
+
+The viewer for a vector of `Map`s or districtings already in memory, with the district numbers matched from map to
+map (`align`, `population_file` and the other keywords as in `writeAtlasViewer`). In a notebook, click in the frame
+before using the keys.
+
+### `districtsByRow`
+
+```julia
+labels = districtsByRow(g, map)     # labels[r] belongs to g.outlines[r], named g.keys[r]; 0: not in the map
+```
+
+The district of every shape, for plotting with other tools or joining a map with the geometry's other columns.
+
+### `writeAtlasMovie`
+
+```julia
+r = writeAtlasMovie("run.jsonl.gz", g, "run.mp4"; range = 1:500, fps = 8, field = "get_log_spanning_forests")
+```
+
+A movie of the atlas's maps, one per frame, `.mp4` or `.gif`; it needs the program ffmpeg. Keywords: `key`,
+`every`, `range`, `max_frames` (3,000; 0 for no limit), `fps`, `width` (1600, or 800 for a GIF), `align`,
+`caption`, `field` (a data field to show in the caption), `borders`, `county_column`, `key_join`,
+`population_file`/`population_attr`, `cores`, `progress` and `ffmpeg` (the program to run). Returns a
+`MovieSummary` (public).
+
 ### `loadViewerGeometry`, `ViewerGeometry`
 
 ```julia

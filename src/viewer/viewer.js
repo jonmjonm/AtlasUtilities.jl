@@ -1,8 +1,8 @@
 "use strict";
 
-// The atlas map viewer. Map data is reached only through `source`: `getMap(i)` (a promise of map i, counted from 0)
-// and `series(field)` (that field over all maps, for the timeline). A page served live replaces `source` and
-// nothing else.
+// The atlas map viewer. Map data is reached only through `source`: `getMap(i)` (a promise of map i, counted from 0),
+// `series(field)` (that field over all maps, for the timeline) and `fields()`. The static page reads it from the
+// page itself; a served page (config.mode "live") fetches it, while the server is still reading the atlas.
 
 const $ = (id) => document.getElementById(id);
 const readJSON = (id) => JSON.parse($(id).textContent);
@@ -21,19 +21,22 @@ async function unpack(id) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+/** The district numbers of the i-th map held in `bytes`. */
+function districtsOf(bytes, i) {
+  const size = config.rows * config.bytesPerRow;
+  const raw = bytes.subarray(i * size, (i + 1) * size);
+  if (config.bytesPerRow === 1) return raw;
+  const districts = new Uint16Array(config.rows);
+  for (let r = 0; r < config.rows; r++) districts[r] = raw[2 * r] | (raw[2 * r + 1] << 8);
+  return districts;
+}
+
 async function embeddedSource() {
   const [bytes, metaBytes] = await Promise.all([unpack("maps-data"), unpack("meta-data")]);
   const meta = new TextDecoder().decode(metaBytes).split("\n").filter((l) => l).map((l) => JSON.parse(l));
-  const size = config.rows * config.bytesPerRow;
   return {
     getMap(i) {
-      const raw = bytes.subarray(i * size, (i + 1) * size);
-      let districts = raw;
-      if (config.bytesPerRow === 2) {
-        districts = new Uint16Array(config.rows);
-        for (let r = 0; r < config.rows; r++) districts[r] = raw[2 * r] | (raw[2 * r + 1] << 8);
-      }
-      return Promise.resolve({ districts, ...meta[i] });
+      return Promise.resolve({ districts: districtsOf(bytes, i), ...meta[i] });
     },
     series(field) {
       return Promise.resolve(meta.map((m) => (field === WEIGHT ? m.weight : m.data[field])));
@@ -47,22 +50,77 @@ async function embeddedSource() {
 }
 
 // ---------------------------------------------------------------------------
+// Data source: a server on this computer
+// ---------------------------------------------------------------------------
+
+const CHUNK = 64;               // maps fetched at a time
+const KEEP = 64;                // chunks kept: a few thousand maps
+
+async function ask(route, params = {}) {
+  const query = new URLSearchParams({ ...params, t: new URLSearchParams(location.search).get("t") });
+  const response = await fetch(`${route}?${query}`);
+  if (!response.ok) throw new Error(`the server answered ${response.status} to ${route}`);
+  return response;
+}
+
+async function liveSource() {
+  const chunks = new Map();     // chunk number -> promise of { count, bytes, meta }, least recently used first
+  let fields = [];
+
+  async function fetchChunk(c) {
+    const params = { from: c * CHUNK, count: CHUNK };
+    const [maps, meta] = await Promise.all([ask("/maps", params), ask("/meta", params)]);
+    const lines = await meta.json();
+    const bytes = new Uint8Array(await maps.arrayBuffer());
+    // The two answers may differ by the maps read in between.
+    return { count: Math.min(lines.length, bytes.length / (config.rows * config.bytesPerRow)), bytes, meta: lines };
+  }
+
+  /** The chunk holding map i, fetched again if it was cut short before map i had been read. */
+  async function chunkFor(i) {
+    const c = Math.floor(i / CHUNK);
+    let wanted = chunks.get(c);
+    chunks.delete(c);
+    if (wanted && i - c * CHUNK >= (await wanted).count) wanted = null;
+    wanted = wanted || fetchChunk(c);
+    chunks.set(c, wanted);
+    while (chunks.size > KEEP) chunks.delete(chunks.keys().next().value);
+    wanted.catch(() => chunks.delete(c));
+    return wanted;
+  }
+
+  return {
+    async getMap(i) {
+      const chunk = await chunkFor(i);
+      // Fetch ahead (or behind) before it is wanted.
+      const at = i % CHUNK;
+      if (at >= CHUNK / 2 && i - at + CHUNK < config.total) chunkFor(i - at + CHUNK).catch(() => {});
+      if (at < CHUNK / 4 && i - at > 0) chunkFor(i - at - 1).catch(() => {});
+      const k = i - Math.floor(i / CHUNK) * CHUNK;
+      return { districts: districtsOf(chunk.bytes, k), ...chunk.meta[k] };
+    },
+    async series(field) {
+      return (await ask("/series", field === WEIGHT ? {} : { field })).json();
+    },
+    fields: () => fields,
+    async status() {
+      const status = await (await ask("/status")).json();
+      fields = status.fields;
+      return status;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Shapes and colours
 // ---------------------------------------------------------------------------
 
 const WEIGHT = "\u0000weight";
 const WEIGHT_LABEL = config.weights === "log" ? "log weight" : "weight";
-const PALETTE = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#76b7b2", "#edc948", "#ff9da7", "#9c755f",
-  "#1f9e9e", "#a0cbe8", "#ffbe7d", "#8cd17d", "#6050c0", "#f080f0", "#d03080", "#507050", "#30e0c0", "#908030",
-  "#6090f0"];
 const UNKNOWN = "#e4e4e4";
 
-function colour(district) {
-  if (district === 0) return UNKNOWN;
-  if (config.districts <= PALETTE.length) return PALETTE[district - 1];
-  const hue = ((district - 1) * 137.508) % 360;
-  return `hsl(${hue.toFixed(1)}, 62%, ${district % 2 ? 48 : 68}%)`;
-}
+/** The colour of a district; the page is sent them, so that they match the pictures made in Julia. */
+const colour = (district) => (district === 0 ? UNKNOWN : config.colors[district - 1]);
 
 function addRing(path, ring) {
   path.moveTo(ring[0], ring[1]);
@@ -96,6 +154,7 @@ const ctx = canvas.getContext("2d");
 const state = {
   index: 0, map: null, borders: true, counties: true, info: false, digits: "",
   zoom: 1, panX: 0, panY: 0, speed: 2, timer: null, field: "", series: null,
+  loading: false, note: "", wanted: null,         // wanted: an atlas map number not read yet
 };
 const SPEEDS = [0.5, 1, 2, 4, 8, 16, 30];
 let source = null;
@@ -191,13 +250,18 @@ function drawInfo() {
 
 function drawHeader() {
   const n = atlasNumber(state.index);
-  let position = `map ${n} of ${config.atlasMaps}`;
-  if (config.total !== config.atlasMaps) position += ` (shown ${state.index + 1} of ${config.total})`;
+  const whole = config.atlasMaps;                 // null while a served atlas is being read
+  let position = whole === null ? `map ${n}` : `map ${n} of ${whole}`;
+  if (config.total !== whole && !(whole === null && config.stride === 1 && config.first === 1)) {
+    position += ` (shown ${state.index + 1} of ${config.total})`;
+  }
   $("position").textContent = position;
   $("name").textContent = state.map ? state.map.name : "";
   $("weight").textContent = state.map ? `${WEIGHT_LABEL} ${format(state.map.weight)}` : "";
   $("entry").textContent = state.digits ? `go to ${state.digits}_` : "";
-  $("status").textContent = state.timer ? `playing, ${SPEEDS[state.speed]} maps/s` : "";
+  const waiting = state.wanted === null ? "" : `waiting for map ${state.wanted}`;
+  const playing = state.timer ? `playing, ${SPEEDS[state.speed]} maps/s` : "";
+  $("status").textContent = [state.note, waiting, playing].filter((s) => s).join("; ");
 }
 
 function drawSpark() {
@@ -207,7 +271,7 @@ function drawSpark() {
   spark.width = spark.clientWidth * devicePixelRatio;
   spark.height = spark.clientHeight * devicePixelRatio;
   const g = spark.getContext("2d");
-  const values = state.series.map(Number);
+  const values = state.series.map((v) => (v === null ? NaN : Number(v)));
   let lo = Infinity, hi = -Infinity;
   for (const v of values) if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
   if (!(hi >= lo)) return;
@@ -235,12 +299,28 @@ function drawSpark() {
 async function show(i) {
   const index = Math.max(0, Math.min(config.total - 1, i));
   const mine = ++request;
+  state.wanted = null;                            // going anywhere else drops a map being waited for
   state.index = index;
-  const map = await source.getMap(index);
+  state.loading = true;
+  let map;
+  try {
+    map = await source.getMap(index);
+  } catch (error) {
+    if (mine !== request) return;
+    state.loading = false;
+    stop();
+    state.note = `could not fetch map ${atlasNumber(index)}: is the server still running?`;
+    drawHeader();
+    return;
+  }
   if (mine !== request) return;
+  state.loading = false;
+  if (state.note.startsWith("could not fetch")) state.note = "";
   state.map = map;
   $("scrub").value = index;
-  history.replaceState(null, "", `#map=${atlasNumber(index)}`);
+  try {
+    history.replaceState(null, "", `#map=${atlasNumber(index)}`);
+  } catch (error) { /* a page held in a frame of a notebook cannot change its address */ }
   drawHeader();
   drawInfo();
   if (canvas.width !== Math.round(canvas.clientWidth * devicePixelRatio)) resize();
@@ -249,6 +329,61 @@ async function show(i) {
 
 /** The first shown map at or after atlas map number n. */
 const indexOfNumber = (n) => Math.ceil((n - config.first) / config.stride);
+
+/** Go to atlas map number n; one not read yet is shown once it has been. */
+function goToNumber(n) {
+  const index = indexOfNumber(n);
+  const waiting = config.atlasMaps === null && index >= config.total;
+  const shown = show(index);
+  if (waiting) state.wanted = n;
+  return shown;
+}
+
+// ---------------------------------------------------------------------------
+// Following a server that is still reading
+// ---------------------------------------------------------------------------
+
+let seriesLength = 0;
+
+async function loadSeries() {
+  state.series = state.field ? await source.series(state.field) : null;
+  seriesLength = state.series ? state.series.length : 0;
+}
+
+/** Take in what the server has read; true once it has finished. */
+async function update() {
+  const status = await source.status();
+  const grew = status.read !== config.total;
+  config.total = status.read;
+  config.atlasMaps = status.done && status.atlasMaps !== null ? status.atlasMaps : null;
+  state.note = status.error ? `reading stopped: ${status.error}`
+    : status.done ? "" : `reading: ${status.read} maps so far`;
+  $("scrub").max = Math.max(0, config.total - 1);
+  $("scrub").value = state.index;
+  // A long series is fetched again only when it has grown by a tenth, and at the end.
+  if (state.field && (status.read > 1.1 * seriesLength || (status.done && status.read !== seriesLength))) {
+    await loadSeries();
+  }
+  if (state.wanted !== null && (indexOfNumber(state.wanted) < config.total || status.done)) {
+    const n = state.wanted;
+    state.wanted = null;
+    await show(indexOfNumber(n));
+  }
+  if (grew || status.done) { drawHeader(); drawSpark(); }
+  return status.done;
+}
+
+function follow() {
+  setTimeout(async () => {
+    try {
+      if (await update()) return;
+    } catch (error) {
+      state.note = "the server is not answering";
+      drawHeader();
+    }
+    follow();
+  }, 1000);
+}
 
 // ---------------------------------------------------------------------------
 // Actions and keys
@@ -262,7 +397,11 @@ function stop() {
 function play() {
   stop();
   state.timer = setInterval(() => {
-    if (state.index >= config.total - 1) { stop(); drawHeader(); return; }
+    if (state.loading) return;                      // a slow connection: do not outrun it
+    if (state.index >= config.total - 1) {
+      if (config.atlasMaps !== null) { stop(); drawHeader(); }   // else wait for more to be read
+      return;
+    }
     show(state.index + 1);
   }, 1000 / SPEEDS[state.speed]);
 }
@@ -316,7 +455,7 @@ function onKey(e) {
   } else if (state.digits && (e.key === "Enter" || e.key === "Backspace")) {
     const n = Number(state.digits);
     state.digits = e.key === "Enter" ? "" : state.digits.slice(0, -1);
-    if (e.key === "Enter") show(indexOfNumber(n)); else drawHeader();
+    if (e.key === "Enter") goToNumber(n); else drawHeader();
   } else if (e.key === "0") {
     resetView();
   } else if (KEYS[e.key]) {
@@ -386,8 +525,18 @@ const hashNumber = () => Number((location.hash.match(/map=(\d+)/) || [])[1] || c
 
 async function start() {
   resize();
-  if (typeof DecompressionStream === "undefined") throw new Error("this browser is too old for the viewer");
-  source = await embeddedSource();
+  const live = config.mode === "live";
+  let done = true;
+  if (live) {
+    source = await liveSource();
+    const status = await source.status();
+    config.total = status.read;
+    config.atlasMaps = status.done ? status.atlasMaps : null;
+    done = status.done;
+  } else {
+    if (typeof DecompressionStream === "undefined") throw new Error("this browser is too old for the viewer");
+    source = await embeddedSource();
+  }
 
   const select = $("field");
   for (const [value, label] of [["", "none"], [WEIGHT, WEIGHT_LABEL], ...source.fields().map((f) => [f, f])]) {
@@ -395,7 +544,7 @@ async function start() {
   }
   select.addEventListener("change", async () => {
     state.field = select.value;
-    state.series = state.field ? await source.series(state.field) : null;
+    await loadSeries();
     select.blur();
     resize();
   });
@@ -410,7 +559,7 @@ async function start() {
 
   addEventListener("keydown", onKey);
   addEventListener("resize", resize);
-  addEventListener("hashchange", () => show(indexOfNumber(hashNumber())));
+  addEventListener("hashchange", () => goToNumber(hashNumber()));
   canvas.addEventListener("wheel", onWheel, { passive: false });
   canvas.addEventListener("pointerdown", (e) => {
     drag = eventPoint(e);
@@ -430,7 +579,12 @@ async function start() {
   canvas.addEventListener("pointerleave", () => { $("tip").hidden = true; });
   $("help").addEventListener("click", () => { $("help").hidden = true; });
 
-  await show(indexOfNumber(hashNumber()));
+  const wanted = hashNumber();                    // before show() rewrites the address
+  await goToNumber(wanted);
+  if (live) {
+    if (!done || state.wanted !== null) follow();
+    else await update();
+  }
 }
 
 start().catch((error) => { $("position").textContent = `could not open the maps: ${error.message}`; });
