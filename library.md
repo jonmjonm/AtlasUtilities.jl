@@ -222,7 +222,8 @@ For an atlas of log weights (see [`mapWeightScale`](#mapweightscale)) each map c
 `shift` being the largest log weight, found in the same single pass: the weighted statistics and
 `effectivesamplesize` are those of `exp(logw)`, and `totalweight` is relative to the shift. `mapWeights`, an
 `AtlasUtilities.MapWeights`, gives `scale`, `nmaps`, `shift` and `log_total_weight` (`log Σ exp(logw)`, or
-`log Σ w`); `AtlasUtilities.log_mean_weight(mapWeights)` subtracts `log(nmaps)`.
+`log Σ w`); `AtlasUtilities.log_mean_weight(mapWeights)` subtracts `log(nmaps)`. The dict then also holds
+`"log_map_weight"`, a histogram of the log weights (default bins; the field options do not apply).
 
 ```julia
 using AtlasUtilities, StreamHistogram

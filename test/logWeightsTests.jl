@@ -71,7 +71,8 @@ end
         hs, _, mw = mapDataHistograms(src)
         for c in (1000.0, -1000.0)
             hc, _, mc = mapDataHistograms(withScale(k -> logw(k) + c))
-            for ((_, _, a), (_, _, b)) in zip(everyHist(hs), everyHist(hc))
+            for ((fa, _, a), (_, _, b)) in zip(everyHist(hs), everyHist(hc))
+                fa == "log_map_weight" && continue           # the log weights themselves move by c
                 @test weightedMean(a) ≈ weightedMean(b) rtol = 1e-10
                 @test effectivesamplesize(a) ≈ effectivesamplesize(b) rtol = 1e-10
                 @test totalweight(a) ≈ totalweight(b) rtol = 1e-10
@@ -113,6 +114,37 @@ end
         keep = [k ∉ (1, 7) for k in eachindex(ms)]
         @test weightedMean(hz[f]) ≈ sum(w[keep] .* x[keep]) / sum(w[keep]) rtol = 1e-12
         @test nobs(hz[f]) == length(ms)
+    end
+
+    @testset "a histogram of the log weights themselves" begin
+        for lwk in (logw, k -> 600.0 * sin(k), k -> 40.0 * k)     # including ones exp cannot take
+            path = withScale(lwk)
+            lb = [m.weight for m in allmaps(path)]
+            wb = exp.(lb .- maximum(lb))
+            hs, _, _ = mapDataHistograms(path; integer = true, bin_range = (0, 1))  # field options don't apply
+            h = hs["log_map_weight"]
+            @test nobs(h) == length(ms) && datarange(h) == extrema(lb)
+            @test mean(h) ≈ sum(lb) / length(lb) rtol = 1e-12
+            @test weightedMean(h) ≈ sum(wb .* lb) / sum(wb) rtol = 1e-10
+            @test effectivesamplesize(h) ≈ sum(wb)^2 / sum(wb .^ 2) rtol = 1e-10
+            @test sum(outofrange(h)) == 0
+        end
+        # it is written and summarized like a field; an ordinary atlas has none
+        histogramFiles(src; compress = false, force = true)
+        @test isfile(joinpath(stripAtlasExt(src), "log_map_weight-histogram.csv"))
+        @test occursin("log_map_weight:", sprint(show, MIME"text/plain"(), summarizeMapData(src)))
+        @test !haskey(first(mapDataHistograms(WCT)), "log_map_weight")
+        # a map-data field of that name is an error
+        clash = reweighted(logw; param = p -> (p["map weights"] = "logarithmic"; p))
+        ms2 = allmaps(clash)
+        bad = joinpath(mktempdir(), "clash.jsonl.gz")
+        io = smartOpen(clash, "r"); a = openAtlas(io); out = smartOpen(bad, "w")
+        newAtlas(out, AtlasHeader("clash", Dict{String,Any}, Dict{String,Any}; weightType = Float64), a.atlasParam)
+        for m in ms2
+            addMap(out, Map(m.name, m.districting, m.weight, merge(m.data, Dict("log_map_weight" => 1.0))))
+        end
+        close(out); close(io)
+        @test occursin("map-data field \"log_map_weight\"", errorText(() -> mapDataHistograms(bad)))
     end
 
     @testset "log_weights = true reads an atlas that does not say so" begin

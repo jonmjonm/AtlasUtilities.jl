@@ -54,7 +54,7 @@ function headerRow(field::AbstractString, width::Int, scale::Symbol = :linear)
 end
 
 "The CSV column holding each map's weight, as the atlas records it."
-weightColumn(scale::Symbol) = scale === :log ? "log_map_weight" : "map_weight"
+weightColumn(scale::Symbol) = scale === :log ? LOG_WEIGHT_FIELD : "map_weight"
 
 """Row for map `name` with field value `val` laid out in `width` columns
 (missing/`nothing` becomes empty cells), then the map's `weight`."""

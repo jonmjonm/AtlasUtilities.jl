@@ -13,6 +13,9 @@
 "The atlas parameter that says what the map weights are."
 const MAP_WEIGHTS_KEY = "map weights"
 
+"The name of the histogram of a log-weighted atlas's log weights (and of their column in per-map CSVs)."
+const LOG_WEIGHT_FIELD = "log_map_weight"
+
 """
     mapWeightScale(atlas; log_weights = false, caller = "mapWeightScale") -> Symbol
 

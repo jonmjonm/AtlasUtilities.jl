@@ -464,6 +464,12 @@ a log weight of 0 is a weight of 1. For such an atlas:
   the target and base measures, and is labelled so; read it with the effective
   sample size, as a small one makes it unreliable. (Annealed SMC's map weights are
   the weights since its last resampling, so theirs estimates nothing.)
+- `extract-map-data-histogram` also writes a histogram of the log weights themselves,
+  `log_map_weight-histogram.csv/json` (and `summarize-map-data` summarizes it as a
+  field `log_map_weight`): each map counts once, and in the weighted results its own
+  weight, so it shows how widely the weights spread and where the weight lies. A tail
+  far to the right carrying most of the weight goes with a small effective sample
+  size.
 - `extract-map-data` writes the log weights unchanged, in a `log_map_weight` column.
 
 An atlas without the parameter has ordinary weights. For a log-weighted atlas written

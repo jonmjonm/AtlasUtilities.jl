@@ -55,7 +55,11 @@ largest log weight among the maps read, so every weight is at most 1; it is foun
 the same single pass, scaling down what was accumulated (StreamHistogram's
 `scaleWeights!`) whenever a larger log weight arrives. The weighted statistics and
 the effective sample size are those of the weights `exp(logw)`; `totalweight` is
-relative to the shift. A log weight must be a number below `Inf`.
+relative to the shift. A log weight must be a number below `Inf`. For such an atlas
+the dict also holds `"$(LOG_WEIGHT_FIELD)"`, a histogram of the log weights themselves
+(each map counting once, and in the weighted results its weight, so they show where
+the weight lies); it is built with the default bins, not `integer`, `bin_range` or
+`bins`, which are for the map data. A map-data field of that name is an error.
 
 `integer`, `bin_range`, `bin_num`, `bins`, and `moment_powers` are forwarded to
 every `StreamingHistogram` constructed (see `StreamingHistogram`); a bin range is otherwise learned
@@ -113,6 +117,15 @@ function mapDataHistograms(atlas::AbstractString;
             hists[k] = widths[k] == 1 ? mkHist() : [mkHist() for _ in 1:widths[k]]
         end
         weights = WeightShift(scale)
+        # For log weights, a histogram of the log weights themselves, scaled with the rest.
+        logHist = nothing
+        if scale === :log
+            LOG_WEIGHT_FIELD in fieldNames &&
+                error("mapDataHistograms: the atlas has a map-data field \"$LOG_WEIGHT_FIELD\", the name of the " *
+                      "histogram of its log weights.")
+            logHist = StreamingHistogram(; momentPowers = moment_powers, binNum = bin_num)
+        end
+        scaled = logHist === nothing ? hists : vcat(hists, [logHist])
 
         """Flatten `val` to `Float64`s, sorted ascending when `sort_values` (a no-op for a
         single value); `nothing` (a missing field on this map) becomes an empty vector."""
@@ -133,7 +146,8 @@ function mapDataHistograms(atlas::AbstractString;
         function flush!()
             n = length(rows)
             n == 0 && return
-            lin = linearWeights!(weights, ws, hists)
+            lin = linearWeights!(weights, ws, scaled)
+            logHist === nothing || add!(logHist, copy(ws), lin)
             for k in eachindex(fieldNames)
                 if widths[k] == 1
                     has = [i for i in 1:n if !isempty(rows[i][k])]
@@ -192,11 +206,13 @@ function mapDataHistograms(atlas::AbstractString;
         end
         bar === nothing || finish!(bar; showvalues = [("maps processed", processed)])
 
-        for h in hists
+        for h in scaled
             h isa StreamingHistogram ? finalize!(h) : foreach(finalize!, h)
         end
-        return Dict{String,Union{StreamingHistogram,Vector{StreamingHistogram}}}(
-            fieldNames[k] => hists[k] for k in eachindex(fieldNames)), written, MapWeights(weights, written)
+        result = Dict{String,Union{StreamingHistogram,Vector{StreamingHistogram}}}(
+            fieldNames[k] => hists[k] for k in eachindex(fieldNames))
+        logHist === nothing || (result[LOG_WEIGHT_FIELD] = logHist)
+        return result, written, MapWeights(weights, written)
     finally
         close(atlas)
     end
