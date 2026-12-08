@@ -375,6 +375,18 @@ labels = districtsByRow(g, map)     # labels[r] belongs to g.outlines[r], named 
 
 The district of every shape, for plotting with other tools or joining a map with the geometry's other columns.
 
+### `writeAtlasMovie`
+
+```julia
+r = writeAtlasMovie("run.jsonl.gz", g, "run.mp4"; range = 1:500, fps = 8, field = "get_log_spanning_forests")
+```
+
+A movie of the atlas's maps, one per frame, `.mp4` or `.gif`; it needs the program ffmpeg. Keywords: `key`,
+`every`, `range`, `max_frames` (3,000; 0 for no limit), `fps`, `width` (1600, or 800 for a GIF), `align`,
+`caption`, `field` (a data field to show in the caption), `borders`, `county_column`, `key_join`,
+`population_file`/`population_attr`, `cores`, `progress` and `ffmpeg` (the program to run). Returns a
+`MovieSummary` (public).
+
 ### `loadViewerGeometry`, `ViewerGeometry`
 
 ```julia

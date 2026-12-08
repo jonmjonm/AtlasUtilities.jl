@@ -10,10 +10,11 @@ using AtlasUtilities
                 :extractAssignments, :MapDataSummary, :FieldSummary,
                 :addMapData, :WriterSet, :computeWriters, :writerFields, :listWriters,
                 :ViewerGeometry, :loadViewerGeometry, :writeAtlasViewer,
-                :serveAtlasViewer, :districtsByRow, :mapSVG, :viewMaps]
+                :serveAtlasViewer, :districtsByRow, :mapSVG, :viewMaps,
+                :writeAtlasMovie]
     public_only = [:nodeIdString, :atlasHeaderInfo, :listWriterDetails, :loadGraph, :MapWeights, :ViewerSummary,
                    :ViewerServer, :MapSVG,
-                   :ViewerPage]
+                   :ViewerPage, :MovieSummary]
 
     @test sort(filter(n -> Base.isexported(AtlasUtilities, n) && n != :AtlasUtilities,
                       names(AtlasUtilities))) == sort(exported)

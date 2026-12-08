@@ -19,6 +19,8 @@
 - For maps in memory: `mapSVG(geometry, map)`, a picture of one map; `viewMaps(maps, geometry)`, the viewer in a
   notebook (`writeAtlasViewer` also takes a vector of maps); and `districtsByRow(geometry, map)`, the district of
   every shape.
+- New `mapatlas movie` (library: `writeAtlasMovie`): a movie of the maps, `.mp4` or `.gif`, with an optional caption
+  giving the map number and one data field. It needs the program ffmpeg; no Julia package is added.
 
 ### Log map weights
 

@@ -12,7 +12,7 @@ in two packages that live in this repository:
   See [library.md](library.md). `using CycleWalk` adds the CycleWalk writer statistics.
 - **AtlasCLI** ([`AtlasCLI/`](AtlasCLI)): the `mapatlas` command, built on the library.
 
-`mapatlas` has eleven subcommands:
+`mapatlas` has twelve subcommands:
 
 | Command | What it does |
 |---------|--------------|
@@ -27,6 +27,7 @@ in two packages that live in this repository:
 | `mapatlas summarize-map-data <Atlas1> [--max-maps n]` | Print each map-data field's mean, std and quartiles, and their weighted versions when the map weights vary. |
 | `mapatlas extract-assignments <Atlas1> [--graph <graph.json>] [--no-compression] [--force] [--quiet]` | Write a single wide CSV (`name`, then one column per node) with each map's per-node district number; multiscale atlases are written per finest unit (the graph's with `--graph`). |
 | `mapatlas view <atlas> --geo <file> --key <columns> [--serve]` | show the maps one at a time in a web page, stepped with the keyboard: written to a file, or served while the atlas is read |
+| `mapatlas movie <atlas> --geo <file> --key <columns> [-o <out.mp4>]` | make a movie of the maps, one map per frame (needs ffmpeg) |
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for full option details.
 
@@ -573,6 +574,22 @@ ssh -L 8765:127.0.0.1:8765 thathost                                             
 
 then open the address the command printed. The installed `mapatlas view` uses 4 threads unless
 `JULIA_NUM_THREADS` says otherwise.
+
+### `mapatlas movie`
+
+Make a movie of the maps of an atlas, one map per frame, as `.mp4` or `.gif`.
+
+```sh
+mapatlas movie run.jsonl.gz --geo precincts.zip --key county,prec_id --range 1:500 -o run.mp4
+mapatlas movie run.jsonl.gz --geo precincts.zip --key county,prec_id --every 20 --show get_log_spanning_forests
+```
+
+It needs the program [ffmpeg](https://ffmpeg.org) on the `PATH` (with MacPorts, `port install ffmpeg`); no Julia
+package is involved. `--geo`, `--key`, `--range`, `--every`, `--align` and the other geometry and matching options
+are those of `mapatlas view`, and the colors are the same. `--fps` sets the maps a second (default 8), `--width`
+the size (default 1600 pixels, 800 for a GIF). Above each map is its number, with the value of a data field if
+`--show` names one; `--no-caption` leaves it off. At most 3,000 maps are shown unless `--max-frames` says otherwise.
+Without `-o` the movie is written beside the atlas as `<atlas>.mp4`.
 
 ## Example atlases
 

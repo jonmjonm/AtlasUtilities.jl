@@ -4,7 +4,7 @@
 Command-line utilities for redistricting Atlas files (see the Atlas format at
 https://github.com/jonmjonm/AtlasIO.jl/blob/main/atlas_format.md).
 
-Installs a single `mapatlas` command with eleven subcommands:
+Installs a single `mapatlas` command with twelve subcommands:
 
   * `mapatlas info <atlas> [--extract-script] [--force]` — print the atlas file
     header, plus the data field names found in its first map; notes when an
@@ -40,6 +40,8 @@ Installs a single `mapatlas` command with eleven subcommands:
   * `mapatlas view <atlas> --geo <file> --key <columns> [-o <out.html>] [--every <k>] [--range <a:b>]
     [--max-maps <n>] [--serve] [--port <n>] [--open]` — show the maps one at a time in a web page, stepped
     with the keyboard: write a self-contained file, or with `--serve` serve it while the atlas is read.
+  * `mapatlas movie <atlas> --geo <file> --key <columns> [-o <out.mp4|out.gif>] [--range <a:b>] [--every <k>]
+    [--fps <n>] [--show <field>] [--no-caption]` — make a movie of the maps, one map per frame (needs ffmpeg).
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for details.
 """
@@ -541,6 +543,68 @@ Write a web page that shows the maps of atlas Atlas1 one at a time, stepped with
             quiet || printViewerSummary(r)
             open && openInBrowser(r.path)
         end
+    end
+end
+
+"""
+Make a movie of the maps of atlas Atlas1, one map per frame, colored as `mapatlas view` colors them. It needs the program ffmpeg on the PATH.
+
+# Args
+
+- `atlas`: the atlas to show (`.jsonl` / `.jsonl.gz` / `.jsonl.bz2`, format v1 or v2).
+
+# Options
+
+- `--geo <file>`: the geometry: a shapefile (`.shp`, or a `.zip` holding one), or a `.json` node-link graph whose
+  nodes have `x_location` and `y_location`. Required.
+- `--key <columns>`: the column or columns of the geometry that match the node names of the atlas, comma
+  separated, coarsest first, such as `county,prec_id`. Required.
+- `-o, --output <file>`: the movie to write, ending in `.mp4` or `.gif` (default: the atlas name ending in `.mp4`).
+- `--range <a:b>`: show maps a to b only.
+- `--every <k>`: show every k-th map (default: 1).
+- `--max-frames <n>`: show at most n maps, raising the step between them as needed (default: 3000; 0 for no limit).
+- `--fps <n>`: maps a second (default: 8).
+- `--width <pixels>`: the width of the movie (default: 1600, or 800 for a GIF).
+- `--show <field>`: add the value of this map data field to the caption.
+- `--align <mode>`: match district numbers (and so colors) to the `previous` map shown (default), to the `first`
+  one, or `none` to keep them as stored.
+- `--county-column <name>`: the column holding the county, for county lines (default: a column named county).
+- `--key-join <text>`: what joins the key columns in an atlas whose node names are one string (default: `_`).
+- `--weight-population <pop.json>`: match district numbers by population instead of by number of nodes; a
+  node-link JSON whose nodes carry the key columns and the attribute named by `--population-attr`.
+- `--population-attr <name>`: the population attribute for `--weight-population`.
+
+# Flags
+
+- `--no-caption`: no map number above the map.
+- `--no-borders`: do not outline the units.
+- `--no-county-lines`: draw no county lines.
+- `--open`: play the movie when written.
+- `--quiet`: print nothing.
+"""
+@cast function movie(atlas::String; geo::String = "", key::String = "", output::String = "", range::String = "",
+                     every::Int = 1, max_frames::Int = 3000, fps::Float64 = 8.0, width::Int = 0,
+                     show::String = "", align::String = "previous", county_column::String = "",
+                     key_join::String = "_", weight_population::String = "", population_attr::String = "",
+                     no_caption::Bool = false, no_borders::Bool = false, no_county_lines::Bool = false,
+                     open::Bool = false, quiet::Bool = false)
+    cli("movie") do
+        isempty(geo) && error("mapatlas movie: --geo is needed: a shapefile, or a graph JSON with node positions.")
+        isempty(key) && error("mapatlas movie: --key is needed: the column(s) of --geo that match the atlas nodes.")
+        align in ("previous", "first", "none") ||
+            error("mapatlas movie: --align must be previous, first or none, got $align.")
+        no_caption && !isempty(show) &&
+            error("mapatlas movie: --show adds to the caption; it does not go with --no-caption.")
+        out = isempty(output) ? stripAtlasExt(atlas) * ".mp4" : output
+        r = writeAtlasMovie(atlas, geo, out; key, every, range = parseMapRange(range), max_frames, fps,
+                            width = width == 0 ? nothing : width, align = Symbol(align), caption = !no_caption,
+                            field = isempty(show) ? nothing : show, borders = !no_borders,
+                            county_column = no_county_lines ? "" : isempty(county_column) ? nothing : county_column,
+                            key_join, population_file = isempty(weight_population) ? nothing : weight_population,
+                            population_attr = isempty(population_attr) ? nothing : population_attr,
+                            progress = !quiet)
+        quiet || printMovieSummary(r)
+        open && openInBrowser(r.path)
     end
 end
 

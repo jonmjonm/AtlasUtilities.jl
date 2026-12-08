@@ -7,16 +7,18 @@ const LIBRARY_FUNCTIONS = Set(["atlasInfo", "listMapData", "listNodes", "extract
                                "mapDataHistograms", "writeHistograms", "summarizeMapData", "assignmentMatrix",
                                "extractMapData", "extractAssignments", "addMapData", "WriterSet", "computeWriters",
                                "loadGraph", "listWriters", "listWriterDetails", "mapWeightScale",
-                               "recordedLogZ", "writeAtlasViewer", "serveAtlasViewer", "loadViewerGeometry"])
+                               "recordedLogZ", "writeAtlasViewer", "serveAtlasViewer", "loadViewerGeometry",
+                               "writeAtlasMovie"])
 
 # Library keywords as the command's flags: `max_maps = 5` -> `--max-maps 5`, `overwrite = true` -> `--overwrite`.
 const KEYWORD_FLAGS = Dict(k => "--" * replace(k, '_' => '-') for k in
     ["graph", "config", "pop_col", "node_col", "area_col", "border_col", "edge_perimeter_col", "node_data",
      "vote_cols", "overwrite", "force", "max_maps", "burn_in", "map", "first_map", "population_attr", "bin_range",
      "bin_num", "bins", "moment_powers", "integer", "keep_partial", "log_weights", "every", "range", "key",
-     "key_join", "county_column", "align", "title", "port"])
+     "key_join", "county_column", "align", "title", "port", "fps", "width", "max_frames"])
 KEYWORD_FLAGS["population_file"] = "--weight-population"
 KEYWORD_FLAGS["writers"] = "--add"
+KEYWORD_FLAGS["field"] = "--show"
 
 """
     cliMessage(msg, command) -> String
@@ -149,6 +151,12 @@ function endOnInterrupt()
     end
     return nothing
 end
+
+"What `mapatlas movie` reports when done: the library's summary, naming flags."
+printMovieSummary(r) =
+    println(replace(sprint(show, MIME"text/plain"(), r),
+                    "within max_frames; give every or a range, or max_frames = 0," =>
+                    "within --max-frames; give --every or --range, or --max-frames 0,"))
 
 "Open a file or an address with the system's default program."
 function openInBrowser(target::AbstractString)

@@ -48,3 +48,13 @@ $ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --
 [exit error: mapatlas view: --max-maps is for writing a page; it does not go with --serve.]
 $ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NOPE --serve
 [exit error: mapatlas view: --key "NOPE" is not a column of "../../data/shapefile_CT.zip", which has: COUNTY, G20PREDEM, G20PREREP, NAME, POP20.]
+$ mapatlas movie cycleWalk_ct_slice.jsonl.gz --key NAME
+[exit error: mapatlas movie: --geo is needed: a shapefile, or a graph JSON with node positions.]
+$ mapatlas movie cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip
+[exit error: mapatlas movie: --key is needed: the column(s) of --geo that match the atlas nodes.]
+$ mapatlas movie cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME -o x.avi
+[exit error: mapatlas movie: the output x.avi must end in .mp4 or .gif.]
+$ mapatlas movie cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --align last
+[exit error: mapatlas movie: --align must be previous, first or none, got last.]
+$ mapatlas movie cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --show x --no-caption
+[exit error: mapatlas movie: --show adds to the caption; it does not go with --no-caption.]

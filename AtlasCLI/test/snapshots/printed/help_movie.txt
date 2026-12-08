@@ -1,0 +1,75 @@
+$ mapatlas movie --help
+
+
+  movie <args> [options] [flags]
+
+
+
+Args
+
+  <atlas>                                                   the atlas to show (.jsonl / .jsonl.gz /
+                                                            .jsonl.bz2, format v1 or v2).
+
+
+
+Options
+
+  --geo <file>                                              the geometry: a shapefile (.shp, or a
+                                                            .zip holding one), or a .json node-link
+                                                            graph whose nodes have x_location and
+                                                            y_location. Required.
+
+  --key <columns>                                           the column or columns of the geometry that match the node
+                                                            names of the atlas, comma separated, coarsest first, such as
+                                                            county,prec_id. Required.
+
+  -o, --output <file>                                       the movie to write, ending in .mp4 or
+                                                            .gif (default: the atlas name ending in
+                                                            .mp4).
+
+  --range <a:b>                                             show maps a to b only.
+
+  --every <k>                                               show every k-th map (default: 1).
+
+  --max-frames <n>                                          show at most n maps, raising the step between them as needed
+                                                            (default: 3000; 0 for no limit).
+
+  --fps <n>                                                 maps a second (default: 8).
+
+  --width <pixels>                                          the width of the movie (default: 1600, or 800 for a GIF).
+
+  --show <field>                                            add the value of this map data field to the caption.
+
+  --align <mode>                                            match district numbers (and so colors) to the
+                                                            previous map shown (default), to the
+                                                            first one, or none to keep them as
+                                                            stored.
+
+  --county-column <name>                                    the column holding the county, for county lines (default: a
+                                                            column named county).
+
+  --key-join <text>                                         what joins the key columns in an atlas whose node names are
+                                                            one string (default: _).
+
+  --weight-population <pop.json>                            match district numbers by population instead of by number of
+                                                            nodes; a node-link JSON whose nodes carry the key columns
+                                                            and the attribute named by --population-attr.
+
+  --population-attr <name>                                  the population attribute for --weight-population.
+
+
+
+Flags
+
+  --no-caption                                              no map number above the map.
+
+  --no-borders                                              do not outline the units.
+
+  --no-county-lines                                         draw no county lines.
+
+  --open                                                    play the movie when written.
+
+  --quiet                                                   print nothing.
+
+  -h, --help                                                Print this help message.
+[exit 0]

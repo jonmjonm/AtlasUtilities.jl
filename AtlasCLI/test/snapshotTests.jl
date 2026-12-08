@@ -219,7 +219,7 @@ function snapshotCases()
     # The help of every subcommand (a case each, so each stays short enough to be kept in full), and the version.
     case("help", String[], ["--help"], ["--version"])
     for c in ["info", "convert", "list-map-data", "list-nodes", "relabel", "add", "extract-map-data",
-              "extract-map-data-histogram", "summarize-map-data", "extract-assignments", "view"]
+              "extract-map-data-histogram", "summarize-map-data", "extract-assignments", "view", "movie"]
         case("help_$c", String[], [c, "--help"])
     end
     # Errors meant for the user.
@@ -247,7 +247,11 @@ function snapshotCases()
          ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--port", "8000"],
          ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--serve", "-o", "x.html"],
          ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--serve", "--max-maps", "5"],
-         ["view", CT, "--geo", CTSHAPES, "--key", "NOPE", "--serve"])
+         ["view", CT, "--geo", CTSHAPES, "--key", "NOPE", "--serve"],
+         ["movie", CT, "--key", "NAME"], ["movie", CT, "--geo", CTSHAPES],
+         ["movie", CT, "--geo", CTSHAPES, "--key", "NAME", "-o", "x.avi"],
+         ["movie", CT, "--geo", CTSHAPES, "--key", "NAME", "--align", "last"],
+         ["movie", CT, "--geo", CTSHAPES, "--key", "NAME", "--show", "x", "--no-caption"])
     v2 = "v2_" .* (CT, MS, MS12, G4)
     case("v2_relabel", [v2[4], v2[2], v2[3]], ["relabel", v2[4], "g.jsonl.gz", "--first-map", "--quiet"],
          ["relabel", v2[2], "m.jsonl", MSGRAPH, "--quiet"],

@@ -285,6 +285,13 @@ alternative is unchanged: build an A1 file there and copy it home.
    so A1's loop and A2's background task both call it.
 4. The geometry JSON is produced by one function used by both.
 
+## Movies (added 2026-12-08)
+
+`writeAtlasMovie` / `mapatlas movie` writes one frame per map through the installed ffmpeg (chosen over bundling
+`FFMPEG_jll`). Which unit and border line each of 3 x 3 samples per pixel falls on is worked out once, so a frame is
+a lookup of colors. The caption (map number, optionally one data field, or none) uses a built-in 5 x 7 font, so
+capitals only. Decided against: a timeline plot in the movie, and a record key in the viewer.
+
 ## Where the code goes
 
 ```text
