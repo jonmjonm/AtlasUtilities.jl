@@ -31,6 +31,10 @@ include("extract.jl")
 include("extractHistogram.jl")
 include("summarize.jl")
 include("assignments.jl")
+include("geometry.jl")        # the map viewer: outlines, county lines, node key lookup
+include("pointgraph.jl")      # viewer geometry from a node-link graph with positions
+include("viewerdata.jl")      # viewer maps: one district number per geometry row
+include("viewer.jl")          # writeAtlasViewer: the static HTML map viewer
 
 # Reading
 export atlasInfo, listMapData, listNodes, extractScripts, mapWeightScale, recordedLogZ
@@ -42,12 +46,15 @@ export mapDataHistograms, writeHistograms, summarizeMapData, assignmentMatrix, e
        MapDataSummary, FieldSummary
 # Process (CycleWalk writers)
 export addMapData, WriterSet, computeWriters, writerFields, listWriters
+# Map viewer
+export ViewerGeometry, loadViewerGeometry, writeAtlasViewer
 # Public but not exported, for advanced use.
-public nodeIdString, atlasHeaderInfo, listWriterDetails, loadGraph, MapWeights
+public nodeIdString, atlasHeaderInfo, listWriterDetails, loadGraph, MapWeights, ViewerSummary
 
 function __init__()
     # Calling a CycleWalk function (`addMapData`, `WriterSet(...)`, ...) without CycleWalk says to load it.
     Base.Experimental.register_error_hint(cycleWalkHint, MethodError)
+    Base.Experimental.register_error_hint(shapefileHint, MethodError)
 end
 
 end # module

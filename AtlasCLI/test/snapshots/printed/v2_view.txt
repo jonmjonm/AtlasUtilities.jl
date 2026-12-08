@@ -1,0 +1,2 @@
+$ mapatlas view v2_cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --every 10 -o every.html --quiet
+[exit 0]

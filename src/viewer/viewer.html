@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+__CSS__
+</style>
+</head>
+<body>
+<header>
+  <span id="position">loading…</span>
+  <span id="name"></span>
+  <span id="weight"></span>
+  <span id="entry"></span>
+  <span class="spacer"></span>
+  <span id="status"></span>
+  <span class="hint">? for keys</span>
+</header>
+<main>
+  <canvas id="map"></canvas>
+  <aside id="info" hidden>
+    <label>timeline field <select id="field"></select></label>
+    <table id="scalars"></table>
+    <table id="districts"></table>
+  </aside>
+  <div id="tip" hidden></div>
+</main>
+<footer>
+  <canvas id="spark" hidden></canvas>
+  <input id="scrub" type="range" min="0" max="0" value="0" aria-label="map">
+</footer>
+<div id="help" hidden>
+  <table>
+    <tr><th>→ l space</th><td>next map</td></tr>
+    <tr><th>← h</th><td>previous map</td></tr>
+    <tr><th>Home g</th><td>first map</td></tr>
+    <tr><th>End G</th><td>last map</td></tr>
+    <tr><th>PgDn PgUp</th><td>10 maps on or back (with Shift: 1%)</td></tr>
+    <tr><th>digits Enter</th><td>go to a map by its number in the atlas</td></tr>
+    <tr><th>p</th><td>play or pause</td></tr>
+    <tr><th>+ -</th><td>play faster or slower</td></tr>
+    <tr><th>b</th><td>precinct borders</td></tr>
+    <tr><th>c</th><td>county lines</td></tr>
+    <tr><th>i</th><td>map data panel</td></tr>
+    <tr><th>0</th><td>reset zoom (wheel zooms, drag pans)</td></tr>
+    <tr><th>s</th><td>save the view as a PNG</td></tr>
+    <tr><th>? Esc</th><td>this help</td></tr>
+  </table>
+</div>
+<script type="application/json" id="config">__CONFIG__</script>
+<script type="application/json" id="geometry">__GEOMETRY__</script>
+<script type="application/octet-stream" id="maps-data">__MAPS__</script>
+<script type="application/octet-stream" id="meta-data">__META__</script>
+<script>
+__JS__
+</script>
+</body>
+</html>

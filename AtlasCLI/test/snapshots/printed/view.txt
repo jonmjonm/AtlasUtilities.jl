@@ -1,0 +1,10 @@
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --every 10 -o every.html
+showing 5 of 41 maps (every 10); the page will be roughly <size>
+wrote every.html (<size>): 5 of 41 maps (every 10), 695 units, 5 districts
+[exit 0]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --range 3:8 --align first --no-county-lines
+showing 6 of 41 maps; the page will be roughly <size>
+wrote cycleWalk_ct_slice.view.html (<size>): 6 of 41 maps, 695 units, 5 districts
+[exit 0]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --max-maps 5 -o capped.html --quiet
+[exit 0]

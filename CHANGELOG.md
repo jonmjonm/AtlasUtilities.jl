@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Map viewer
+
+- New `mapatlas view <atlas> --geo <file> --key <columns>`: writes one self-contained web page that shows the maps
+  one at a time, stepped with the keyboard, with zoom and pan, county lines, a panel of each map's data and a
+  timeline. Geometry comes from a shapefile or from a node-link graph with node positions. District numbers (and so
+  colors) are matched from map to map with the Hungarian algorithm. Large atlases are thinned to 20,000 maps unless
+  told otherwise (`--every`, `--range`, `--max-maps`).
+- New exported library functions `writeAtlasViewer`, `loadViewerGeometry` and the type `ViewerGeometry`.
+  Reading shapefiles needs `using Shapefile` (a new package extension).
+
 ### Log map weights
 
 - An atlas whose parameter `"map weights"` is `"logarithmic"` records each map's natural-log weight (CycleWalk's

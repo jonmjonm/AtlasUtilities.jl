@@ -12,7 +12,7 @@ in two packages that live in this repository:
   See [library.md](library.md). `using CycleWalk` adds the CycleWalk writer statistics.
 - **AtlasCLI** ([`AtlasCLI/`](AtlasCLI)): the `mapatlas` command, built on the library.
 
-`mapatlas` has ten subcommands:
+`mapatlas` has eleven subcommands:
 
 | Command | What it does |
 |---------|--------------|
@@ -26,6 +26,7 @@ in two packages that live in this repository:
 | `mapatlas extract-map-data-histogram <Atlas1> [--burn-in n] [--bin-range lo,hi \| --bins edges] [--integer true\|false\|auto] [--add <functions>] [...]` | Accumulate each map-data field into a histogram (one per index for a vector field) and write its bins as CSV and its statistics, density-based counts and moment checks as JSON. |
 | `mapatlas summarize-map-data <Atlas1> [--max-maps n]` | Print each map-data field's mean, std and quartiles, and their weighted versions when the map weights vary. |
 | `mapatlas extract-assignments <Atlas1> [--graph <graph.json>] [--no-compression] [--force] [--quiet]` | Write a single wide CSV (`name`, then one column per node) with each map's per-node district number; multiscale atlases are written per finest unit (the graph's with `--graph`). |
+| `mapatlas view <atlas> --geo <file> --key <columns>` | write a web page that shows the maps one at a time, stepped with the keyboard |
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for full option details.
 
@@ -522,6 +523,32 @@ The output file is **skipped** if it already exists; pass `--force` to
 overwrite. A map that leaves a unit uncovered, or (with `--graph`) uses a node the
 graph does not have, stops the command with an error naming the map and node, and
 no partial output file is left behind.
+
+### `mapatlas view`
+
+Write a web page that shows the maps of an atlas one at a time. The page is a single self-contained file: it needs a
+current web browser and nothing else, so it can be made on a cluster, copied home and opened, or sent to someone.
+
+```sh
+mapatlas view run.jsonl.gz --geo precincts.zip --key county,prec_id --open
+mapatlas view grid.jsonl.gz --geo Data/grid_graph_10_by_10.json --key node_name -o grid.html
+```
+
+`--geo` is a shapefile (`.shp`, or a `.zip` holding one) or a node-link graph JSON whose nodes have `x_location` and
+`y_location`. `--key` names the column(s) that match the atlas's node names, coarsest first. With
+`county,prec_id` a node may be named by both parts, by the county alone (multiscale atlases), or by the two joined
+into one string, `DAVIDSON_18` (`--key-join` changes the `_`). Formats v1 and v2 are both read.
+
+In the page: arrow keys step, Home and End jump to the first and last map, typing a number and Enter goes to that
+map, `p` plays, `b` and `c` toggle precinct borders and county lines, `i` shows the map's data, the mouse wheel zooms
+and dragging pans. `?` lists every key.
+
+District numbers are matched to the previous map shown, so a district keeps its color from map to map
+(`--align first` or `--align none` change that; `--weight-population` with `--population-attr` matches by population
+instead of by number of precincts). `--every`, `--range` and `--max-maps` choose the maps: at most 20,000 are shown
+unless told otherwise (an NC congressional run of 10,000 maps makes a page of about 9 MB).
+
+Without `-o` the page is written beside the atlas as `<atlas>.view.html`.
 
 ## Example atlases
 

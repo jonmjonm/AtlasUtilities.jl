@@ -11,7 +11,7 @@
 #
 #     UPDATE_SNAPSHOTS=1 julia --project=AtlasCLI -e 'using Pkg; Pkg.test()'
 using AtlasCLI: command_main
-using AtlasIO, Logging, SHA
+using AtlasIO, Base64, Logging, SHA
 import JSON
 
 const SNAPSHOTS = joinpath(@__DIR__, "snapshots")
@@ -27,12 +27,34 @@ const MASKS = [r"(\*\*Extraction date:\*\* )\S+" => s"\1<date>",
                r"(\"date\": ?)\"\d{4}-\d\d-\d\dT[\d:.]+\"" => s"\1\"<date>\"",
                r"(\"version\": ?)\"\d+\.\d+\.\d+[^\"]*\"" => s"\1\"<version>\"",
                r"(└ @ \S+) .*" => s"\1 <source>",
+               r"\(\d+(?:\.\d+)? [kM]B\)" => "(<size>)",                     # a viewer page, which any edit of
+               r"roughly \d+(?:\.\d+)? MB" => "roughly <size>",              # the page changes
                r"\e\[[0-9;]*m" => ""]
+
+"""A viewer page as text: its data blocks only (config, geometry, one line of hex per map, the metadata), so that
+editing the page itself changes no snapshot."""
+function pageText(path)
+    page = read(path, String)
+    block(id) = match(Regex("<script type=\"[^\"]*\" id=\"$id\">([^<]*)</script>"), page)[1]
+    unpack(id) = mktempdir() do dir
+        write(joinpath(dir, "x.gz"), base64decode(block(id)))
+        io = smartOpen(joinpath(dir, "x.gz"), "r")
+        out = read(io)
+        close(io)
+        out
+    end
+    config = JSON.parse(block("config"))
+    maps = Iterators.partition(unpack("maps-data"), config["rows"] * config["bytesPerRow"])
+    return join([canonical(config); canonical(JSON.parse(block("geometry"))); [bytes2hex(m) for m in maps];
+                 [canonical(JSON.parse(l)) for l in split(String(unpack("meta-data")), '\n'; keepempty = false)]],
+                '\n')
+end
 
 """The content of the file at `path` as text, decompressed (`.gz`/`.bz2`), with `MASKS` applied. In an atlas
 (`.jsonl[.gz|.bz2]`) each JSON line is written canonically (see `canonical`): a map's district assignment is a
 `Dict`, written in its iteration order, which differs between Julia versions."""
 function normalize(path)
+    endswith(path, ".html") && return normalizeText(pageText(path))
     io = smartOpen(path, "r")
     text = String(read(io))
     close(io)
@@ -112,6 +134,7 @@ const MS12 = "atlas_measureID12.jsonl.gz"
 const ORD = "atlas_ordered.jsonl.gz"
 const G3, G4, MS = "demo_grid_3x3.jsonl.gz", "demo_grid_4x4.jsonl.gz", "demo_multiscale.jsonl.gz"
 const V1 = [CT, META, NC1, NC2, MS12, ORD, G3, G4, MS]
+const CTSHAPES = "../../data/shapefile_CT.zip"
 const CTGRAPH, NCGRAPH, MSGRAPH = "../../data/CT_pct20.json", "../../data/NC_pct21.json",
                                   "../../data/demo_multiscale_graph.json"
 const CTG = ["--graph", CTGRAPH, "--pop-col", "POP20", "--node-col", "NAME", "--area-col", "area",
@@ -190,10 +213,13 @@ function snapshotCases()
          ["extract-map-data", CT], ["extract-map-data", CT],
          ["extract-map-data-histogram", CT], ["extract-map-data-histogram", CT],
          ["summarize-map-data", CT, "--max-maps", "4"], ["convert", CT, "c.jsonl.gz"])
+    case("view", [CT], ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--every", "10", "-o", "every.html"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--range", "3:8", "--align", "first", "--no-county-lines"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--max-maps", "5", "-o", "capped.html", "--quiet"])
     # The help of every subcommand (a case each, so each stays short enough to be kept in full), and the version.
     case("help", String[], ["--help"], ["--version"])
     for c in ["info", "convert", "list-map-data", "list-nodes", "relabel", "add", "extract-map-data",
-              "extract-map-data-histogram", "summarize-map-data", "extract-assignments"]
+              "extract-map-data-histogram", "summarize-map-data", "extract-assignments", "view"]
         case("help_$c", String[], [c, "--help"])
     end
     # Errors meant for the user.
@@ -212,7 +238,12 @@ function snapshotCases()
          ["extract-map-data-histogram", CT, "--max-maps", "-1", "--quiet"],
          ["summarize-map-data", CT, "--max-maps", "-1"],
          ["list-nodes", CT, "--map", "0"], ["list-nodes", CT, "--map", "45"],
-         ["convert", CT, "c.jsonl", "--to", "3"])
+         ["convert", CT, "c.jsonl", "--to", "3"],
+         ["view", CT, "--key", "NAME"], ["view", CT, "--geo", CTSHAPES],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NOPE"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--range", "9:2"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--align", "last"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--every", "0"])
     v2 = "v2_" .* (CT, MS, MS12, G4)
     case("v2_relabel", [v2[4], v2[2], v2[3]], ["relabel", v2[4], "g.jsonl.gz", "--first-map", "--quiet"],
          ["relabel", v2[2], "m.jsonl", MSGRAPH, "--quiet"],
@@ -228,6 +259,8 @@ function snapshotCases()
     case("v2_assignments_graph", [v2[2], v2[3]], ["extract-assignments", v2[2], "--graph", MSGRAPH, "--quiet"],
          ["extract-assignments", v2[3], "--graph", NCGRAPH, "--no-compression", "--quiet"])
     case("v2_convert", [v2[1]], ["convert", v2[1], "back.jsonl", "--to", "1"])
+    case("v2_view", [v2[1]], ["view", v2[1], "--geo", CTSHAPES, "--key", "NAME", "--every", "10", "-o", "every.html",
+                              "--quiet"])
     return cases
 end
 
@@ -238,7 +271,7 @@ so each case runs with relative paths and nothing printed or written depends on 
 """
 function runSnapshotCases(root)
     mkpath(joinpath(root, "data"))
-    for f in ("CT_pct20.json", "NC_pct21.json")
+    for f in ("CT_pct20.json", "NC_pct21.json", "shapefile_CT.zip")
         cp(joinpath(REPO, "Data", f), joinpath(root, "data", f))
     end
     cp(joinpath(EXAMPLES, "demo_multiscale_graph.json"), joinpath(root, "data", "demo_multiscale_graph.json"))

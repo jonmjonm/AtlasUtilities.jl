@@ -2,6 +2,9 @@
 
 As of 2026-11-26.
 
+Viewing maps is covered by [`viewer-plan.md`](viewer-plan.md) (2026-12-08): a browser page, with no Makie. The
+`mapatlas-gui` tool and the Makie extension below are not needed for it.
+
 AtlasUtilities becomes one light library whose heavier roles (CycleWalk processing, shapefiles, plotting, GUI) are package extensions, plus a separate AtlasCLI package in a subdirectory of the same repo that provides the `mapatlas`, `mapatlas-plot` and `mapatlas-gui` tools. The first branch builds only the core, the CycleWalk extension and the light `mapatlas` tool; plotting is redesigned later.
 
 ## Decisions so far
