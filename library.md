@@ -44,7 +44,7 @@ another keeps its format version. To convert between versions use AtlasIO's `con
 
 | Group | Exported | Public, not exported |
 |-------|----------|----------------------|
-| [Reading](#reading) | `atlasInfo`, `listMapData`, `listNodes`, `extractScripts`, `mapWeightScale` | `atlasHeaderInfo`, `nodeIdString` |
+| [Reading](#reading) | `atlasInfo`, `listMapData`, `listNodes`, `extractScripts`, `mapWeightScale`, `recordedLogZ` | `atlasHeaderInfo`, `nodeIdString` |
 | [Relabeling](#relabeling) | `relabelAtlas`, `findRelabeling`, `relabelMap`, `confusionMatrix`, `permutationFromConfusion`, `hammingDistance`, `Hierarchy`, `loadHierarchy`, `loadPopulation` | |
 | [Analysis](#analysis) | `summarizeMapData`, `mapDataHistograms`, `writeHistograms`, `extractMapData`, `extractAssignments`, `assignmentMatrix` | |
 | [Writers](#writers) (need CycleWalk) | `addMapData`, `WriterSet`, `computeWriters`, `writerFields`, `listWriters` | `listWriterDetails`, `loadGraph` |
@@ -116,6 +116,20 @@ atlas that says `"linear"`, as is any other value of the parameter. The analysis
 
 ```julia
 openAtlas(a -> mapWeightScale(a), "ais.jsonl.gz")       # :log
+```
+
+### `recordedLogZ`
+
+```julia
+recordedLogZ(atlas) -> Union{Float64, Nothing}          # an atlas already open
+```
+
+The estimate of `log(Z_target/Z_base)` the run recorded in its `"chain.logZ"` parameter, or `nothing`. CycleWalk's
+annealed SMC records it, since its map weights (the weights since the last resampling) do not give it.
+`summarize-map-data` and `about.md` show it.
+
+```julia
+openAtlas(recordedLogZ, "smc.jsonl.gz")                 # e.g. -41.7
 ```
 
 ## Relabeling
@@ -195,7 +209,8 @@ result (at the REPL, or with `show(io, MIME"text/plain"(), s)`) gives the text o
 `nobs`, `min`, `max`, `unweighted` (`mean`, `std`, `quartiles`, ...), `weighted` (or `nothing`),
 `effective_sample_size` and `total_weight`, or a vector of them for a vector field; and `s.weight_scale`,
 `:linear` or `:log` (see [`mapWeightScale`](#mapweightscale)); for log weights also `s.log_total_weight` and
-`s.estimates_log_z` (whether the log mean weight estimates `log(Z_target/Z_base)`: annealed importance sampling).
+`s.estimates_log_z` (whether the log mean weight estimates `log(Z_target/Z_base)`: annealed importance sampling);
+and `s.log_z`, the run's own recorded estimate (see [`recordedLogZ`](#recordedlogz)) or `nothing`.
 
 ```julia
 s = summarizeMapData("atlas.jsonl.gz")

@@ -135,3 +135,21 @@ function estimatesLogZ(atlas)
     p isa AbstractDict || return false
     return occursin("annealed importance sampling", string(get(p, "chain.run", "")))
 end
+
+"The atlas parameter in which a run records its own estimate of `log(Z_target / Z_base)`."
+const LOG_Z_KEY = "chain.logZ"
+
+"""
+    recordedLogZ(atlas) -> Union{Float64, Nothing}
+
+The estimate of `log(Z_target / Z_base)` the run that wrote `atlas` (open) recorded in its `"chain.logZ"`
+parameter, or `nothing` when it recorded none. CycleWalk's annealed SMC records it: its map weights are the
+weights since the last resampling, so the estimate cannot be read off them.
+"""
+function recordedLogZ(atlas)
+    p = atlas.atlasParam
+    p isa AbstractDict || return nothing
+    v = get(p, LOG_Z_KEY, nothing)
+    v isa Real || return nothing
+    return Float64(v)
+end

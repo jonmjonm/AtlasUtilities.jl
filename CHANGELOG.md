@@ -11,6 +11,8 @@
   the others were used as if linear. Each JSON gives the shift as `log_weight_shift`.
 - For such an atlas, `summarize-map-data` and `about.md` give the log total weight and log mean weight; for
   annealed importance sampling the log mean weight is labelled as the estimate of `log(Z_target/Z_base)`.
+- When the run recorded its own estimate of `log(Z_target/Z_base)` (CycleWalk's annealed SMC writes `"chain.logZ"`),
+  `summarize-map-data` and `about.md` give it; `recordedLogZ(atlas)` reads it.
 - For such an atlas, the histograms include one of the log weights themselves, `log_map_weight`.
 - `extract-map-data` names the weight column `log_map_weight` for such an atlas (the values are unchanged).
 - `--log-weights` (`log_weights = true` in the library) reads an atlas written before the parameter existed as

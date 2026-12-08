@@ -6,15 +6,16 @@
 using Test
 using AtlasIO
 using StreamHistogram
-using AtlasUtilities: mapDataHistograms, extractMapData, summarizeMapData, assignmentMatrix, mapWeightScale,
+using AtlasUtilities: mapDataHistograms, extractMapData, summarizeMapData, assignmentMatrix, mapWeightScale, recordedLogZ,
                       stripAtlasExt, MapWeights, log_mean_weight
 import JSON
 
 """`reweighted`, with the atlas parameter `"map weights" => value` (none when `value === nothing`), and
 `"chain.run" => run` when `run` is given."""
-withScale(weightOf, value = "logarithmic"; run = nothing) =
+withScale(weightOf, value = "logarithmic"; run = nothing, logZ = nothing) =
     reweighted(weightOf; param = p -> (value === nothing || (p["map weights"] = value);
-                                       run === nothing || (p["chain.run"] = run); p))
+                                       run === nothing || (p["chain.run"] = run);
+                                       logZ === nothing || (p["chain.logZ"] = logZ); p))
 
 "`log Σ exp(lw)`, without overflow."
 logsumexp(lw) = (m = maximum(lw); m + log(sum(exp.(lw .- m))))
@@ -200,9 +201,24 @@ end
         ais = summarizeMapData(withScale(logw; run = "annealed importance sampling CycleWalk"))
         @test ais.estimates_log_z
         @test occursin("(estimates log(Z_target/Z_base))", sprint(show, MIME"text/plain"(), ais))
+        @test ais.log_z === nothing && !occursin("the run's own estimate", sprint(show, MIME"text/plain"(), ais))
         plain = summarizeMapData(WCT)
         @test plain.weight_scale === :linear && plain.log_total_weight === nothing
         @test !occursin("log total weight", sprint(show, MIME"text/plain"(), plain))
+    end
+
+    @testset "an annealed SMC atlas's recorded logZ is shown, and its log mean weight is not an estimate" begin
+        smc = withScale(k -> 0.0; run = "annealed SMC CycleWalk", logZ = -12.25)
+        @test openAtlas(recordedLogZ, smc) == -12.25
+        @test openAtlas(recordedLogZ, WCT) === nothing
+        s = summarizeMapData(smc)
+        @test s.log_z == -12.25 && !s.estimates_log_z
+        out = sprint(show, MIME"text/plain"(), s)
+        @test occursin("log(Z_target/Z_base): -12.25   (the run's own estimate, \"chain.logZ\")", out)
+        @test !occursin("(estimates log(Z_target/Z_base))", out)
+        histogramFiles(smc; compress = false)
+        about = wreadtext(joinpath(stripAtlasExt(smc), "about.md"))
+        @test occursin("**log(Z_target/Z_base):** -12.25, the run's own estimate", about)
     end
 
     @testset "assignmentMatrix gives the recorded weights and their scale" begin

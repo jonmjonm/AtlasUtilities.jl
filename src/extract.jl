@@ -110,6 +110,9 @@ function writeAboutFile(outdir::AbstractString, Atlas1::AbstractString, atlas,
                     estimatesLogZ(atlas) ? " (annealed importance sampling: it estimates `log(Z_target/Z_base)`)" : "",
                     ".")
         end
+        logZ = recordedLogZ(atlas)
+        logZ === nothing || println(io, "- **log(Z_target/Z_base):** ", logZ, ", the run's own estimate (",
+                                    "`\"", LOG_Z_KEY, "\"` in the header).")
         println(io)
         println(io, "Atlas header below (the same information `mapatlas info` prints; the ",
                     "embedded generating script is omitted):")

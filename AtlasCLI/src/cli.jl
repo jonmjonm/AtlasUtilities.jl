@@ -6,7 +6,8 @@
 const LIBRARY_FUNCTIONS = Set(["atlasInfo", "listMapData", "listNodes", "extractScripts", "relabelAtlas",
                                "mapDataHistograms", "writeHistograms", "summarizeMapData", "assignmentMatrix",
                                "extractMapData", "extractAssignments", "addMapData", "WriterSet", "computeWriters",
-                               "loadGraph", "listWriters", "listWriterDetails", "mapWeightScale"])
+                               "loadGraph", "listWriters", "listWriterDetails", "mapWeightScale",
+                               "recordedLogZ"])
 
 # Library keywords as the command's flags: `max_maps = 5` -> `--max-maps 5`, `overwrite = true` -> `--overwrite`.
 const KEYWORD_FLAGS = Dict(k => "--" * replace(k, '_' => '-') for k in

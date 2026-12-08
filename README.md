@@ -462,8 +462,10 @@ a log weight of 0 is a weight of 1. For such an atlas:
   `about.md`). For annealed importance sampling the log mean weight is the run's
   estimate of `log(Z_target/Z_base)`, the log ratio of the normalizing constants of
   the target and base measures, and is labelled so; read it with the effective
-  sample size, as a small one makes it unreliable. (Annealed SMC's map weights are
-  the weights since its last resampling, so theirs estimates nothing.)
+  sample size, as a small one makes it unreliable. Annealed SMC's map weights are
+  the weights since its last resampling, so theirs estimates nothing; instead the
+  run records its own estimate in the header as `"chain.logZ"`, and both give that,
+  labelled `log(Z_target/Z_base)`.
 - `extract-map-data-histogram` also writes a histogram of the log weights themselves,
   `log_map_weight-histogram.csv/json` (and `summarize-map-data` summarizes it as a
   field `log_map_weight`): each map counts once, and in the weighted results its own

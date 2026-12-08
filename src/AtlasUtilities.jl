@@ -33,7 +33,7 @@ include("summarize.jl")
 include("assignments.jl")
 
 # Reading
-export atlasInfo, listMapData, listNodes, extractScripts, mapWeightScale
+export atlasInfo, listMapData, listNodes, extractScripts, mapWeightScale, recordedLogZ
 # Relabeling
 export findRelabeling, relabelMap, relabelAtlas, confusionMatrix, permutationFromConfusion, hammingDistance,
        Hierarchy, loadHierarchy, loadPopulation
