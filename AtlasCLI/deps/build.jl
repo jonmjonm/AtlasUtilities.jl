@@ -7,7 +7,8 @@
 #      ignoring the checkout's own Manifest.toml files.
 #   2. The launcher ~/.julia/bin/mapatlas, which runs Julia in that environment (and only it, plus the standard
 #      library). It prefers the Julia that ran this build, and falls back to `julia` on the PATH if that one has been
-#      removed (e.g. by juliaup), so a Julia update does not break the command.
+#      removed (e.g. by juliaup), so a Julia update does not break the command. `mapatlas view` starts it with
+#      4 threads when JULIA_NUM_THREADS is not set.
 #   3. Shell completions in ~/.julia/completions (Comonicon).
 #
 # No system image is built: precompiled package images make startup fast enough, and install takes minutes less.
@@ -79,8 +80,11 @@ write(BIN, """
     # The `mapatlas` command (AtlasCLI), written by $(joinpath(CLI_DIR, "deps", "build.jl")).
     JULIA=$(repr(julia))
     [ -x "\$JULIA" ] || JULIA=\$(command -v julia) || { echo "mapatlas: cannot find julia" >&2; exit 127; }
+    # `view` reads maps while it answers the browser, so it gets 4 threads unless JULIA_NUM_THREADS says otherwise.
+    THREADS=()
+    [ "\${1:-}" = view ] && [ -z "\${JULIA_NUM_THREADS:-}" ] && THREADS=(--threads=4)
     JULIA_PROJECT=$(repr(ENV_DIR)) JULIA_LOAD_PATH="@:@stdlib" \\
-    exec "\$JULIA" --startup-file=no --color=yes -- "\${BASH_SOURCE[0]}" "\$@"
+    exec "\$JULIA" \${THREADS[@]+"\${THREADS[@]}"} --startup-file=no --color=yes -- "\${BASH_SOURCE[0]}" "\$@"
     =#
     using AtlasCLI
     exit(AtlasCLI.command_main())

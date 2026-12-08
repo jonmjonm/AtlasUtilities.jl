@@ -115,7 +115,9 @@ Commands
   view                                                      Write a web page that shows the maps of atlas Atlas1 one at
                                                             a time, stepped with the keyboard (press ? in the page for
                                                             the keys). The page is one self-contained file: opening it
-                                                            needs only a web browser.
+                                                            needs only a web browser. With --serve nothing is
+                                                            written: the page is served from this computer, showing the
+                                                            maps while the atlas is still being read, until Ctrl-C.
 
 
 

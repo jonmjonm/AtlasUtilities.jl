@@ -11,6 +11,11 @@
   told otherwise (`--every`, `--range`, `--max-maps`).
 - New exported library functions `writeAtlasViewer`, `loadViewerGeometry` and the type `ViewerGeometry`.
   Reading shapefiles needs `using Shapefile` (a new package extension).
+- `mapatlas view --serve` (library: `serveAtlasViewer`) serves the same page from this computer instead of writing
+  it, showing the maps while the atlas is still being read, with no limit on their number. It listens on
+  127.0.0.1 only and answers only requests carrying the random token in the printed address. Maps are kept in
+  memory. The core library gains two standard-library dependencies, `Sockets` and `Random`.
+- The installed `mapatlas view` runs with 4 threads unless `JULIA_NUM_THREADS` is set (reinstall to get this).
 
 ### Log map weights
 

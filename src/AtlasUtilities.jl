@@ -15,6 +15,8 @@ using Hungarian
 import JSON     # all JSON reading and writing (graphs, node lists, histograms, the atlas params line)
 using LinearAlgebra: BLAS
 using ProgressMeter
+using Random: RandomDevice
+using Sockets: Sockets, @ip_str, accept, getsockname, listen
 using StreamHistogram
 
 # Byte-targeted parallel gzip atlas output (`AtlasOutput`/`openAtlasOutput`/
@@ -34,7 +36,8 @@ include("assignments.jl")
 include("geometry.jl")        # the map viewer: outlines, county lines, node key lookup
 include("pointgraph.jl")      # viewer geometry from a node-link graph with positions
 include("viewerdata.jl")      # viewer maps: one district number per geometry row
-include("viewer.jl")          # writeAtlasViewer: the static HTML map viewer
+include("viewer.jl")         # writeAtlasViewer: the static HTML map viewer
+include("serve.jl")          # serveAtlasViewer: the same page served live
 
 # Reading
 export atlasInfo, listMapData, listNodes, extractScripts, mapWeightScale, recordedLogZ
@@ -47,9 +50,9 @@ export mapDataHistograms, writeHistograms, summarizeMapData, assignmentMatrix, e
 # Process (CycleWalk writers)
 export addMapData, WriterSet, computeWriters, writerFields, listWriters
 # Map viewer
-export ViewerGeometry, loadViewerGeometry, writeAtlasViewer
+export ViewerGeometry, loadViewerGeometry, writeAtlasViewer, serveAtlasViewer
 # Public but not exported, for advanced use.
-public nodeIdString, atlasHeaderInfo, listWriterDetails, loadGraph, MapWeights, ViewerSummary
+public nodeIdString, atlasHeaderInfo, listWriterDetails, loadGraph, MapWeights, ViewerSummary, ViewerServer
 
 function __init__()
     # Calling a CycleWalk function (`addMapData`, `WriterSet(...)`, ...) without CycleWalk says to load it.

@@ -40,3 +40,11 @@ $ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --
 [exit error: mapatlas view: --align must be previous, first or none, got last.]
 $ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --every 0
 [exit error: mapatlas view: --every 0 must be >= 1.]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --port 8000
+[exit error: mapatlas view: --port goes with --serve.]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --serve -o x.html
+[exit error: mapatlas view: --output is for writing a page; it does not go with --serve.]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NAME --serve --max-maps 5
+[exit error: mapatlas view: --max-maps is for writing a page; it does not go with --serve.]
+$ mapatlas view cycleWalk_ct_slice.jsonl.gz --geo ../../data/shapefile_CT.zip --key NOPE --serve
+[exit error: mapatlas view: --key "NOPE" is not a column of "../../data/shapefile_CT.zip", which has: COUNTY, G20PREDEM, G20PREREP, NAME, POP20.]

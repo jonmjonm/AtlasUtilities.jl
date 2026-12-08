@@ -1,7 +1,7 @@
 # Atlas map viewer plan
 
-As of 2026-12-08. A1 is implemented; the points where it differs from the first version of this plan are folded in
-below.
+As of 2026-12-08. A1 and A2 are implemented; the points where they differ from the first version of this plan are
+folded in below.
 
 `mapatlas view` shows the maps of an atlas in a web browser, one at a time, stepped with the keyboard. It needs no
 plotting package and no Makie. Julia does the geometry and data work; a small page of HTML and JavaScript does the
@@ -26,7 +26,7 @@ encoding and the label alignment are shared.
 | Terminal viewer | Not built | Decided 2026-12-08 |
 | Label alignment | On by default, using the Hungarian matching already in `relabel.jl` | Raw labels change on ~94% of precincts between consecutive NC maps, so colours flicker without it |
 | Where the code lives | Core AtlasUtilities (geometry, encoding, page, server) + a Shapefile extension | Keeps `using AtlasUtilities` light; only the shapefile reader needs a new package |
-| Server (A2) | A small HTTP/1.1 server on the standard-library `Sockets`, bound to `127.0.0.1` | No new dependency; only a few fixed GET routes are needed (see A2) |
+| Server (A2) | A small HTTP/1.1 server on the standard-library `Sockets` (tokens from `Random`), bound to `127.0.0.1` | No new dependency; only a few fixed GET routes are needed (see A2) |
 | County lines | Computed in pure Julia from shared borders, no LibGEOS | Precincts of one shapefile share their border vertices; graphs give county borders from their own cells |
 
 ## Atlas sizes it must handle
@@ -62,7 +62,7 @@ atlas (.jsonl / .jsonl.gz)          geometry (shapefile or node-link graph)
     resolve keys to rows -> label alignment (relabel.jl) -> one byte per row
         |
         +--> A1: writeAtlasViewer   -> view.html  (page + geometry + every map embedded)
-        +--> A2: serveAtlasViewer   -> localhost   (same page; geometry and maps over HTTP)
+        +--> A2: serveAtlasViewer   -> localhost   (same page; maps over HTTP)
                                          |
                                   browser page (viewer.js)
                                     getMap(i), drawing, keys, info panel, timeline
@@ -119,7 +119,7 @@ For each map: resolve its districting to rows (coarse keys expand), apply the al
 one byte per row in the geometry's row order. Rows the atlas does not cover are 0 and drawn grey; missing and
 unmatched keys are counted and reported once, as `reportMatchQuality` did.
 
-The same encoder feeds A1 (all maps into the file) and A2 (maps into a cache file and onto the wire), so both
+The same encoder feeds A1 (all maps into the file) and A2 (maps into memory and onto the wire), so both
 show identical colours.
 
 Per-map metadata kept alongside: `name`, `weight`, and the map's `data` fields. Scalar fields feed the info panel
@@ -224,55 +224,57 @@ mapatlas view atlas.jsonl.gz --geo Data/grid_graph_10_by_10.json --key node_name
   `:previous` is serial, as in `relabelAtlas`.
 - `--open` opens the file in the default browser (`open` on macOS, `xdg-open` on Linux).
 
-## A2: the live backend (planned now, built soon after)
+## A2: the live backend
 
 ```julia
 serveAtlasViewer("atlas.jsonl.gz", "Data/northCarolinaPrecinct2021.zip";
-                 key = "county,prec_id", port = 0, open = true, align = :previous,
-                 cache = nothing, county_column = "county", ...)                  # blocks until Ctrl-C
+                 key = "county,prec_id", port = 0, align = :previous, every = 1, range = nothing,
+                 ready = nothing, block = true, ...)                              # until Ctrl-C
 ```
 
 ```text
-mapatlas view atlas.jsonl.gz --geo nc.zip --key county,prec_id --serve [--port 8765]
+mapatlas view atlas.jsonl.gz --geo nc.zip --key county,prec_id --serve [--port 8765] [--open]
 ```
 
-**Startup.** Build the geometry (seconds), start the server, print the URL, open the browser. The page shows as
-soon as the geometry is ready and map 1 as soon as it is read.
+**Startup.** Build the geometry, listen, read the first map, then call `ready(server)`: the command prints the
+address there and opens the browser. Waiting for the first map means a wrong key is an error in the terminal.
+The library never starts a browser itself.
 
-**Reading in the background.** One task reads the atlas start to finish, encoding and aligning each map, and
-appends its bytes to a **cache file** of fixed-size records (one record = one map, `nrows` bytes) plus an
-in-memory metadata vector. The cache file is memory-mapped, so map *i* is a slice at offset `(i-1)·nrows`, read
-in constant time, whatever the atlas size: 100,000 NC maps is a 265 MB file on disk and little memory. Because
-each record is aligned during this single pass, `align = :previous` stays correct with random access.
+**Reading in the background.** One task reads the atlas start to finish, encoding and aligning each map into
+memory: one byte vector of fixed-size records, so map *i* is a slice, one line of JSON per map, and the numeric
+fields as vectors for the timeline. Because each record is aligned during this single pass, `align = :previous`
+stays correct with random access. About 3 kB per NC map: 100,000 maps take about 300 MB.
 
-**The cache can be kept.** With `cache = "atlas.viewcache"`, the file (with a small header recording the atlas's
-size, modification time, the geometry key columns and the alignment mode) is reused next time, so reopening a
-large atlas is instant. Without it, the cache goes in a temporary directory and is removed on exit.
+**No cache on disk** (decided 2026-12-08, replacing a memory-mapped cache directory that could be kept): the sizes
+fit in memory, nothing is left behind by Ctrl-C or a killed job, and re-reading 10,000 maps takes about 13 s. Add
+one if reopening large atlases becomes a nuisance.
+
+**Threads.** The installed command gives `view` 4 threads unless `JULIA_NUM_THREADS` is set (10,001 NC maps: 33 s
+on 1 thread, 13 s on 4, 11 s on 8). With 1 thread the reader yields after every map so requests are answered.
 
 **Routes** (HTTP/1.1, `Connection: close`, GET only):
 
 | Route | Returns |
 | --- | --- |
-| `/` | the page, with the A2 data source switched on |
-| `/geometry` | the same geometry JSON A1 embeds |
-| `/status` | `{read, total (null until known), done, errors}`, polled by the page every second while reading |
-| `/maps?from=i&count=n` | `n` consecutive records as raw bytes (`application/octet-stream`) |
-| `/meta?from=i&count=n` | their metadata as JSON |
-| `/series?field=name` | that field over the maps read so far, for the timeline |
+| `/` | the page, holding the geometry, with `mode` `"live"` and no maps |
+| `/status` | `{read, atlasMaps (null until known), done, error, fields}`, polled every second while reading |
+| `/maps?from=i&count=n` | up to `n` (at most 1024) consecutive records as raw bytes |
+| `/meta?from=i&count=n` | their metadata as a JSON array |
+| `/series?field=name` | that field over the maps read so far (no `field`: the weights) |
 
-The page fetches a window around the current map (for example 64 ahead, 16 behind) and keeps a few thousand maps
-in a cache. Play mode reads ahead. The timeline grows as reading proceeds; End goes to the last map read so far.
+The page fetches 64 maps at a time, ahead of where it is going, and keeps a few thousand. The timeline grows as
+reading proceeds; End goes to the last map read, and a map number not read yet is shown when it arrives.
 
 **Why plain HTTP and not WebSockets.** Every request is "give me maps *i* to *j*", which suits plain requests and
-keeps the server about 150 lines on the standard library, with no new dependency. WebSockets would matter only
-for pushing data, and polling `/status` once a second covers that.
+keeps the server small, on the standard library. Polling `/status` once a second covers the rest.
 
-**Safety.** Bound to `127.0.0.1` only. The URL carries a random token (`/?t=...`) checked on every request, so
-other local users and web pages cannot read the atlas.
+**Safety.** Bound to `127.0.0.1` only. The address carries a random token checked on every request, so other local
+users and web pages cannot read the atlas. (`--open` passes the address to the system's opener, so it is visible
+in the process list for that moment.)
 
-**Remote atlases (DCC).** Run `mapatlas view --serve --port 8765` on a compute node, and
-tunnel with `ssh -L 8765:localhost:8765`. The server prints the exact tunnel command. The alternative is unchanged:
-build an A1 file on DCC and copy it home.
+**Remote atlases (DCC).** Run `mapatlas view --serve --port 8765` on a compute node and tunnel with
+`ssh -L 8765:127.0.0.1:8765`; over ssh or Slurm the command prints that line. Not yet tried on DCC. The
+alternative is unchanged: build an A1 file there and copy it home.
 
 **What A1 must already do so A2 is only an addition:**
 
@@ -320,7 +322,8 @@ AtlasCLI/src/            mapatlas view (A1 options; --serve on the second branch
   documented; nothing is left behind on failure; snapshot test entries in `AtlasCLI/test/snapshotTests.jl`
   fingerprint the data blocks (not the page text, so page edits do not churn snapshots).
 - **A2 server.** Start on port 0, fetch every route with the standard-library `Downloads`, check the bytes against
-  the A1 encoding of the same atlas, reject a request with a wrong token, read a cache file back.
+  the A1 encoding of the same atlas, reject a request with a wrong token; and the command run as a process,
+  stopped with Ctrl-C.
 - **Page.** A manual check list (every key, zoom and pan, info panel, timeline, a 120-district atlas) run in Chrome
   before merging.
 
@@ -336,8 +339,8 @@ AtlasCLI/src/            mapatlas view (A1 options; --serve on the second branch
 5. `writeAtlasViewer` and `mapatlas view`; size estimate, thinning, `--open`.
 6. Tests, snapshots, docs; check on the 10,001-map Cycle Walk run and the 80,000-map multiscale atlas (thinned).
 
-**Second branch (A2):** cache file and background reader, `Sockets` server and routes, the page's A2 data
-source, `--serve`/`--port`/`--cache`, server tests, and a check over an SSH tunnel from DCC.
+**Second branch (A2):** background reader, `Sockets` server and routes, the page's A2 data source,
+`--serve`/`--port`, server tests, and a check over an SSH tunnel from DCC (still to do).
 
 ## Implementation notes
 
@@ -377,5 +380,6 @@ source, `--serve`/`--port`/`--cache`, server tests, and a check over an SSH tunn
 Settled in A1: outlines are simplified for 1600 units across; the timeline's field starts as none; without `-o`
 the page is `<atlas>.view.html`; AtlasCLI loads `Shapefile` at start-up (it adds 0.05 s).
 
-- Whether `mapatlas view` without `-o` should become `--serve` once A2 exists.
+- Whether `mapatlas view` without `-o` should serve rather than write (for now it writes; `--serve` asks).
+- Start-up takes about 8 s before the first map, mostly compiling; a precompile workload would cut it.
 - Whether the matching should be able to weigh by a population column of the geometry itself (NC has `pop2020cen`).

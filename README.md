@@ -26,7 +26,7 @@ in two packages that live in this repository:
 | `mapatlas extract-map-data-histogram <Atlas1> [--burn-in n] [--bin-range lo,hi \| --bins edges] [--integer true\|false\|auto] [--add <functions>] [...]` | Accumulate each map-data field into a histogram (one per index for a vector field) and write its bins as CSV and its statistics, density-based counts and moment checks as JSON. |
 | `mapatlas summarize-map-data <Atlas1> [--max-maps n]` | Print each map-data field's mean, std and quartiles, and their weighted versions when the map weights vary. |
 | `mapatlas extract-assignments <Atlas1> [--graph <graph.json>] [--no-compression] [--force] [--quiet]` | Write a single wide CSV (`name`, then one column per node) with each map's per-node district number; multiscale atlases are written per finest unit (the graph's with `--graph`). |
-| `mapatlas view <atlas> --geo <file> --key <columns>` | write a web page that shows the maps one at a time, stepped with the keyboard |
+| `mapatlas view <atlas> --geo <file> --key <columns> [--serve]` | show the maps one at a time in a web page, stepped with the keyboard: written to a file, or served while the atlas is read |
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for full option details.
 
@@ -242,6 +242,8 @@ threads Julia was started with (each map is independent; results are written in
 input order). For `add` and `extract-map-data --add` the win is large — the
 per-map partition reconstruction and writer-function evaluation dominate — while
 for `relabel` and plain extraction it speeds up map parsing.
+
+`view` is the exception: the installed command gives it 4 threads by default.
 
 The installed command starts Julia itself, so control the
 thread count with the `JULIA_NUM_THREADS` environment variable, e.g.:
@@ -549,6 +551,28 @@ instead of by number of precincts). `--every`, `--range` and `--max-maps` choose
 unless told otherwise (an NC congressional run of 10,000 maps makes a page of about 9 MB).
 
 Without `-o` the page is written beside the atlas as `<atlas>.view.html`.
+
+#### Serving a large atlas: `--serve`
+
+```sh
+mapatlas view run.jsonl.gz --geo precincts.zip --key county,prec_id --serve --open
+```
+
+Nothing is written. The command serves the same page from your computer, shows maps as soon as the first are read,
+and runs until Ctrl-C. Every selected map can be looked at (`--max-maps` does not apply). The maps are kept in
+memory: about 3 kB each for a state of 2,650 precincts, so 100,000 maps take about 300 MB on top of the roughly
+1 GB the command uses for such a state.
+
+The server listens on 127.0.0.1 only, and the address printed carries a random token without which it answers
+nothing. To look at an atlas on another machine, run the command there with a fixed port and forward it:
+
+```sh
+mapatlas view run.jsonl.gz --geo precincts.zip --key county,prec_id --serve --port 8765   # on the other machine
+ssh -L 8765:127.0.0.1:8765 thathost                                                        # on yours
+```
+
+then open the address the command printed. The installed `mapatlas view` uses 4 threads unless
+`JULIA_NUM_THREADS` says otherwise.
 
 ## Example atlases
 

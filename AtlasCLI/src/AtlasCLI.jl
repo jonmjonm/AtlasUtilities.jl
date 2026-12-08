@@ -38,8 +38,8 @@ Installs a single `mapatlas` command with eleven subcommands:
   * `mapatlas extract-assignments <Atlas1> [--graph <graph.json>] [--no-compression] [--force] [--quiet]` —
     write a single wide CSV of the district assignment of each map, per node (multiscale atlases: per finest unit).
   * `mapatlas view <atlas> --geo <file> --key <columns> [-o <out.html>] [--every <k>] [--range <a:b>]
-    [--max-maps <n>] [--open]` — write a self-contained web page that shows the maps one at a time, stepped
-    with the keyboard.
+    [--max-maps <n>] [--serve] [--port <n>] [--open]` — show the maps one at a time in a web page, stepped
+    with the keyboard: write a self-contained file, or with `--serve` serve it while the atlas is read.
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for details.
 """
@@ -474,7 +474,7 @@ Write atlas Atlas1 per-map district assignments to a single wide CSV, named from
 end
 
 """
-Write a web page that shows the maps of atlas Atlas1 one at a time, stepped with the keyboard (press ? in the page for the keys). The page is one self-contained file: opening it needs only a web browser.
+Write a web page that shows the maps of atlas Atlas1 one at a time, stepped with the keyboard (press ? in the page for the keys). The page is one self-contained file: opening it needs only a web browser. With `--serve` nothing is written: the page is served from this computer, showing the maps while the atlas is still being read, until Ctrl-C.
 
 # Args
 
@@ -498,12 +498,16 @@ Write a web page that shows the maps of atlas Atlas1 one at a time, stepped with
 - `--weight-population <pop.json>`: match district numbers by population instead of by number of nodes; a
   node-link JSON whose nodes carry the key columns and the attribute named by `--population-attr`.
 - `--population-attr <name>`: the population attribute for `--weight-population`.
+- `--port <n>`: with `--serve`, the port to listen on (default: any free one).
 
 # Flags
 
+- `--serve`: serve the page instead of writing it. Every selected map is shown, whatever the size of the atlas, and
+  is kept in memory (about 3 kB a map for a state of 2,650 precincts). `--output`, `--max-maps` and
+  `--keep-partial` do not apply.
 - `--no-county-lines`: draw no county lines.
-- `--open`: open the page in the default web browser when written.
-- `--quiet`: print nothing.
+- `--open`: open the page in the default web browser.
+- `--quiet`: print nothing (with `--serve`, only the address).
 - `--keep-partial`: if a damaged map stops the command, keep a page of the maps before it, as
   OUT.incomplete.html.
 """
@@ -512,23 +516,31 @@ Write a web page that shows the maps of atlas Atlas1 one at a time, stepped with
                     county_column::String = "", key_join::String = "_", title::String = "",
                     weight_population::String = "", population_attr::String = "",
                     no_county_lines::Bool = false, open::Bool = false, quiet::Bool = false,
-                    keep_partial::Bool = false)
+                    keep_partial::Bool = false, serve::Bool = false, port::Int = 0)
     cli("view") do
         isempty(geo) && error("mapatlas view: --geo is needed: a shapefile, or a graph JSON with node positions.")
         isempty(key) && error("mapatlas view: --key is needed: the column(s) of --geo that match the atlas nodes.")
         align in ("previous", "first", "none") ||
             error("mapatlas view: --align must be previous, first or none, got $align.")
-        out = isempty(output) ? stripAtlasExt(atlas) * ".view.html" : output
-        r = writeAtlasViewer(atlas, geo, out; key, every, range = parseMapRange(range), max_maps,
-                             align = Symbol(align),
-                             county_column = no_county_lines ? "" : isempty(county_column) ? nothing : county_column,
-                             key_join, title = isempty(title) ? nothing : title,
-                             population_file = isempty(weight_population) ? nothing : weight_population,
-                             population_attr = isempty(population_attr) ? nothing : population_attr,
-                             progress = !quiet, keep_partial,
-                             starting = quiet ? nothing : printViewerEstimate)
-        quiet || printViewerSummary(r)
-        open && openInBrowser(r.path)
+        county_column = no_county_lines ? "" : isempty(county_column) ? nothing : county_column
+        shared = (; key, every, range = parseMapRange(range), align = Symbol(align), county_column, key_join,
+                  title = isempty(title) ? nothing : title,
+                  population_file = isempty(weight_population) ? nothing : weight_population,
+                  population_attr = isempty(population_attr) ? nothing : population_attr)
+        if serve
+            for (given, flag) in ((!isempty(output), "--output"), (max_maps != 20_000, "--max-maps"),
+                                  (keep_partial, "--keep-partial"))
+                given && error("mapatlas view: $flag is for writing a page; it does not go with --serve.")
+            end
+            serveViewer(atlas, geo; port, browser = open, quiet, shared...)
+        else
+            port == 0 || error("mapatlas view: --port goes with --serve.")
+            out = isempty(output) ? stripAtlasExt(atlas) * ".view.html" : output
+            r = writeAtlasViewer(atlas, geo, out; shared..., max_maps, progress = !quiet, keep_partial,
+                                 starting = quiet ? nothing : printViewerEstimate)
+            quiet || printViewerSummary(r)
+            open && openInBrowser(r.path)
+        end
     end
 end
 

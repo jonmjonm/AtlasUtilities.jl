@@ -243,7 +243,11 @@ function snapshotCases()
          ["view", CT, "--geo", CTSHAPES, "--key", "NOPE"],
          ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--range", "9:2"],
          ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--align", "last"],
-         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--every", "0"])
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--every", "0"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--port", "8000"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--serve", "-o", "x.html"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NAME", "--serve", "--max-maps", "5"],
+         ["view", CT, "--geo", CTSHAPES, "--key", "NOPE", "--serve"])
     v2 = "v2_" .* (CT, MS, MS12, G4)
     case("v2_relabel", [v2[4], v2[2], v2[3]], ["relabel", v2[4], "g.jsonl.gz", "--first-map", "--quiet"],
          ["relabel", v2[2], "m.jsonl", MSGRAPH, "--quiet"],
