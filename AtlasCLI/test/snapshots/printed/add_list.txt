@@ -1,5 +1,5 @@
 $ mapatlas add --list-writers
-Writer functions usable with mapatlas add / --add (CycleWalk 0.2.5):
+Writer functions usable with mapatlas add / --add (CycleWalk 0.2.7):
 
   get_cut_edge_sum
   get_diameters

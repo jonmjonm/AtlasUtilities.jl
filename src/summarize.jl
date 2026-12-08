@@ -179,15 +179,25 @@ end
 """
     MapDataSummary
 
-What [`summarizeMapData`](@ref) returns: `nmaps`, the number of maps considered, and `fields`, each field's
-[`FieldSummary`](@ref) (a `Vector{FieldSummary}`, one per index, for a vector field). Displayed (at the REPL, or
+What [`summarizeMapData`](@ref) returns: `nmaps`, the number of maps considered, `fields`, each field's
+[`FieldSummary`](@ref) (a `Vector{FieldSummary}`, one per index, for a vector field), `weight_scale`, how the
+atlas records its map weights (`:linear` or `:log`; see [`mapWeightScale`](@ref)), and for log weights
+`log_total_weight`, the log of the maps' total weight (else `nothing`), with `estimates_log_z`, whether their
+log mean weight estimates `log(Z_target / Z_base)` (an annealed importance sampling atlas), and `log_z`, the
+estimate of `log(Z_target / Z_base)` the run recorded itself (annealed SMC's `"chain.logZ"`; else `nothing`, see
+[`recordedLogZ`](@ref)). Displayed (at the REPL, or
 `show(io, MIME"text/plain"(), s)`) it gives the text `mapatlas summarize-map-data` prints; `print` and string
 interpolation give one line, `MapDataSummary(<n> maps, <k> fields)`.
 """
 struct MapDataSummary
     nmaps::Int
     fields::Dict{String,Union{FieldSummary,Vector{FieldSummary}}}
+    weight_scale::Symbol
+    log_total_weight::Union{Nothing,Float64}
+    estimates_log_z::Bool
+    log_z::Union{Nothing,Float64}
 end
+MapDataSummary(nmaps, fields) = MapDataSummary(nmaps, fields, :linear, nothing, false, nothing)
 
 Base.show(io::IO, s::MapDataSummary) =
     print(io, "MapDataSummary(", s.nmaps, s.nmaps == 1 ? " map, " : " maps, ", length(s.fields),
@@ -195,6 +205,16 @@ Base.show(io::IO, s::MapDataSummary) =
 
 function Base.show(io::IO, ::MIME"text/plain", s::MapDataSummary)
     println(io, "Maps considered: ", s.nmaps)
+    if s.weight_scale === :log
+        println(io, "Map weights: logarithmic (each map weighs exp of its recorded log weight)")
+        if s.log_total_weight !== nothing
+            lmean = s.log_total_weight - log(s.nmaps)
+            println(io, "log total weight: ", s.log_total_weight, "   log mean weight: ", lmean,
+                    s.estimates_log_z ? "   (estimates log(Z_target/Z_base))" : "")
+        end
+    end
+    s.log_z === nothing ||
+        println(io, "log(Z_target/Z_base): ", s.log_z, "   (the run's own estimate, \"", LOG_Z_KEY, "\")")
     for field in sort(collect(keys(s.fields)))
         entry = s.fields[field]
         println(io)
@@ -215,21 +235,27 @@ function Base.show(io::IO, ::MIME"text/plain", s::MapDataSummary)
 end
 
 """
-    summarizeMapData(atlas; max_maps = 0, cores = Threads.nthreads(), progress = false) -> MapDataSummary
+    summarizeMapData(atlas; max_maps = 0, cores = Threads.nthreads(), progress = false, log_weights = false)
+        -> MapDataSummary
 
 For every map-data field of the atlas at `atlas`: `mean`, `std`, and `[min, 25% quartile, median, 75% quartile,
 max]`, each computed from a `StreamingHistogram` (one per index for a vector field, with each map's vector
 sorted ascending first -- see `mapDataHistograms`). When the maps' weights vary, the weighted mean, std and
 quartiles (each map counting its weight) and the effective sample size too (see `fieldSummaryLines`).
 `max_maps` (0 = unlimited, the default) considers only the atlas's first `max_maps` maps. `progress` shows a
-progress bar. Display the result (`show(io, MIME"text/plain"(), s)`) for the text `mapatlas summarize-map-data` prints.
+progress bar. An atlas of log weights (its `"map weights"` parameter is `"logarithmic"`, or `log_weights = true`)
+is weighted by `exp` of them, as in `mapDataHistograms`, and the summary gives the log of their total and mean
+weight, and an estimate of `log(Z_target/Z_base)` the run recorded itself (annealed SMC's `"chain.logZ"`) is given
+too. Display the result (`show(io, MIME"text/plain"(), s)`) for the text `mapatlas summarize-map-data` prints.
 """
 function summarizeMapData(atlas::AbstractString; max_maps::Int = 0, cores::Int = Threads.nthreads(),
-                          progress::Bool = false)
+                          progress::Bool = false, log_weights::Bool = false)
     max_maps < 0 && error("summarizeMapData: max_maps = $max_maps must be ≥ 0.")
-    hists, nMaps = mapDataHistograms(atlas; max_maps = max_maps, sort_values = true, cores = cores,
-                                     progress = progress)
+    hists, nMaps, mw = mapDataHistograms(atlas; max_maps = max_maps, sort_values = true, cores = cores,
+                                         progress = progress, log_weights = log_weights)
+    logZ, recorded = openAtlas(a -> (estimatesLogZ(a), recordedLogZ(a)), String(atlas))
     fields = Dict{String,Union{FieldSummary,Vector{FieldSummary}}}(
         field => (h isa StreamingHistogram ? FieldSummary(h) : FieldSummary.(h)) for (field, h) in hists)
-    return MapDataSummary(nMaps, fields)
+    return MapDataSummary(nMaps, fields, mw.scale, mw.scale === :log ? mw.log_total_weight : nothing,
+                          mw.scale === :log && logZ, recorded)
 end

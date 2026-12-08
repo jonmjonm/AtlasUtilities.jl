@@ -44,13 +44,14 @@ Commands
 
   extract-map-data                                          Write each map-data field of atlas Atlas1 to its own CSV
                                                             (one row per map: the map name, the field value, then the
-                                                            map weight in a last map_weight column) in a
-                                                            directory named after the atlas, plus an about.md
-                                                            describing the atlas (its mapatlas info header,
-                                                            minus the embedded script, with the source atlas name and
-                                                            extraction date); --add also computes CycleWalk
-                                                            writer functions to extract, using the same graph inputs as
-                                                            mapatlas add.
+                                                            map weight in a last map_weight column, or
+                                                            log_map_weight when the atlas records log weights)
+                                                            in a directory named after the atlas, plus an
+                                                            about.md describing the atlas (its mapatlas
+                                                            info header, minus the embedded script, with the source
+                                                            atlas name and extraction date); --add also
+                                                            computes CycleWalk writer functions to extract, using the
+                                                            same graph inputs as mapatlas add.
 
   extract-map-data-histogram                                Like extract-map-data, but instead of writing per-
                                                             map CSV rows, accumulate the values of each map-data field
@@ -102,7 +103,8 @@ Commands
                                                             j holds the j-th order statistic across maps). When the map
                                                             weights vary, the weighted mean, standard deviation and
                                                             quartiles (each map counting its weight) follow, with the
-                                                            effective sample size. Warns when too much of a field data
+                                                            effective sample size; an atlas of log weights is weighted
+                                                            by their exponentials. Warns when too much of a field data
                                                             set fell outside its histogram learned range (the tail
                                                             quantile estimates lean on a single coarse interpolation
                                                             across that whole bucket), or when a quartile estimate

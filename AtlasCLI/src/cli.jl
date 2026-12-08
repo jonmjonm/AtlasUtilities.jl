@@ -6,13 +6,14 @@
 const LIBRARY_FUNCTIONS = Set(["atlasInfo", "listMapData", "listNodes", "extractScripts", "relabelAtlas",
                                "mapDataHistograms", "writeHistograms", "summarizeMapData", "assignmentMatrix",
                                "extractMapData", "extractAssignments", "addMapData", "WriterSet", "computeWriters",
-                               "loadGraph", "listWriters", "listWriterDetails"])
+                               "loadGraph", "listWriters", "listWriterDetails", "mapWeightScale",
+                               "recordedLogZ"])
 
 # Library keywords as the command's flags: `max_maps = 5` -> `--max-maps 5`, `overwrite = true` -> `--overwrite`.
 const KEYWORD_FLAGS = Dict(k => "--" * replace(k, '_' => '-') for k in
     ["graph", "config", "pop_col", "node_col", "area_col", "border_col", "edge_perimeter_col", "node_data",
      "vote_cols", "overwrite", "force", "max_maps", "burn_in", "map", "first_map", "population_attr", "bin_range",
-     "bin_num", "bins", "moment_powers", "integer", "keep_partial"])
+     "bin_num", "bins", "moment_powers", "integer", "keep_partial", "log_weights"])
 KEYWORD_FLAGS["population_file"] = "--weight-population"
 KEYWORD_FLAGS["writers"] = "--add"
 

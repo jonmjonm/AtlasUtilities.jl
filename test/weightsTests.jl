@@ -12,14 +12,14 @@ using AtlasUtilities: mapDataHistograms, writeHistograms, extractMapData, summar
 const WCT = joinpath(@__DIR__, "..", "examples", "cycleWalk_ct_slice.jsonl.gz")
 
 """A copy of the CT slice in a fresh directory, map `k` given weight `weightOf(k)` (of type `T`) and written
-`repeats(k)` times."""
-function reweighted(weightOf; T = Float64, repeats = k -> 1)
+`repeats(k)` times, with atlas parameters `param(copy of the slice's)`."""
+function reweighted(weightOf; T = Float64, repeats = k -> 1, param = identity)
     dst = joinpath(mktempdir(), "w.jsonl.gz")
     io = smartOpen(WCT, "r")
     a = openAtlas(io)
     out = smartOpen(dst, "w")
     newAtlas(out, AtlasHeader("reweighted CT slice", Dict{String,Any}, Dict{String,Any}; weightType = T),
-             a.atlasParam)
+             param(copy(a.atlasParam)))
     k = 0
     while !eof(a)
         m = nextMap(a)

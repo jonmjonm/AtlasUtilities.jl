@@ -276,6 +276,7 @@ include("extractTests.jl")
 include("extractHistogramTests.jl")
 include("summarizeTests.jl")
 include("weightsTests.jl")
+include("logWeightsTests.jl")     # uses weightsTests.jl's helpers
 include("parallelTests.jl")
 include("pargzipTests.jl")
 include("convertTests.jl")

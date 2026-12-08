@@ -46,11 +46,15 @@ function csvcell(s::AbstractString)
 end
 
 """Header for a field's CSV: `name`, then either the bare field (width 1) or
-`field_1 … field_w`, then `map_weight`."""
-function headerRow(field::AbstractString, width::Int)
+`field_1 … field_w`, then `map_weight`, or `log_map_weight` when the atlas records
+log weights (`scale = :log`; see [`mapWeightScale`](@ref))."""
+function headerRow(field::AbstractString, width::Int, scale::Symbol = :linear)
     cols = width == 1 ? [field] : ["$(field)_$i" for i in 1:width]
-    return "name," * join((csvcell(c) for c in cols), ",") * ",map_weight\n"
+    return "name," * join((csvcell(c) for c in cols), ",") * "," * weightColumn(scale) * "\n"
 end
+
+"The CSV column holding each map's weight, as the atlas records it."
+weightColumn(scale::Symbol) = scale === :log ? LOG_WEIGHT_FIELD : "map_weight"
 
 """Row for map `name` with field value `val` laid out in `width` columns
 (missing/`nothing` becomes empty cells), then the map's `weight`."""
@@ -65,7 +69,8 @@ end
 # ---------------------------------------------------------------------------
 
 """
-    writeAboutFile(outdir, Atlas1, atlas, fieldNames; burnIn = 0, maxMaps = 0) -> String
+    writeAboutFile(outdir, Atlas1, atlas, fieldNames; burnIn = 0, maxMaps = 0, weightScale = :linear,
+                   mapWeights = nothing) -> String
 
 Write an `about.md` into `outdir` describing the extraction: the source atlas name,
 the extraction date, and the atlas's header information -- everything `mapatlas info`
@@ -74,11 +79,14 @@ the TOML config (see `atlasHeaderInfo`) -- including
 `fieldNames` (the data field names found in the first map, e.g.
 `log_spanning_trees`). When `burnIn`/`maxMaps` are nonzero (a `--burn-in`/`--max-maps`
 run), a line noting each is added -- `maxMaps` in particular marks the extraction as
-partial (see the output files' `-partial` suffix). Returns the path written.
+partial (see the output files' `-partial` suffix). `weightScale = :log` (an atlas of log weights; see
+[`mapWeightScale`](@ref)) adds a line saying how the map weights are written and used, and `mapWeights` (a
+[`MapWeights`](@ref), for histograms) one giving the log of their total and mean weight. Returns the path written.
 """
 function writeAboutFile(outdir::AbstractString, Atlas1::AbstractString, atlas,
                         fieldNames::AbstractVector{<:AbstractString};
-                        burnIn::Int = 0, maxMaps::Int = 0)
+                        burnIn::Int = 0, maxMaps::Int = 0, weightScale::Symbol = :linear,
+                        mapWeights::Union{Nothing,MapWeights} = nothing)
     path = joinpath(outdir, "about.md")
     open(path, "w") do io
         println(io, "# ", basename(String(Atlas1)), " — extracted map data")
@@ -91,6 +99,20 @@ function writeAboutFile(outdir::AbstractString, Atlas1::AbstractString, atlas,
                               " map(s) extracted", burnIn > 0 ? " after burn-in" : "",
                               " (`--max-maps ", maxMaps, "`); output files are ",
                               "suffixed `-partial`.")
+        weightScale === :log && println(io, "- **Map weights:** logarithmic. Each map's recorded weight is the ",
+                                        "natural log of its importance weight: per-map CSVs give it as ",
+                                        "`log_map_weight`; histograms weigh each map by `exp(log_map_weight - ",
+                                        "shift)`, the shift being the largest log weight (`log_weight_shift` in ",
+                                        "each JSON), so only their weight totals depend on it.")
+        if weightScale === :log && mapWeights !== nothing
+            println(io, "- **Log total weight:** ", mapWeights.log_total_weight, "; **log mean weight:** ",
+                    log_mean_weight(mapWeights), " over ", mapWeights.nmaps, " map(s)",
+                    estimatesLogZ(atlas) ? " (annealed importance sampling: it estimates `log(Z_target/Z_base)`)" : "",
+                    ".")
+        end
+        logZ = recordedLogZ(atlas)
+        logZ === nothing || println(io, "- **log(Z_target/Z_base):** ", logZ, ", the run's own estimate (",
+                                    "`\"", LOG_Z_KEY, "\"` in the header).")
         println(io)
         println(io, "Atlas header below (the same information `mapatlas info` prints; the ",
                     "embedded generating script is omitted):")
@@ -109,7 +131,7 @@ end
 """
     extractMapData(atlas, outdir = <atlas path minus its extension>; writers = nothing, compress = true,
                    force = false, max_maps = 0, cores = Threads.nthreads(), progress = false,
-                   keep_partial = false) -> (outdir, written, skipped, nmaps)
+                   keep_partial = false, log_weights = false) -> (outdir, written, skipped, nmaps)
 
 Extract the map data of the atlas at `atlas` to per-field CSV files in `outdir` (by default a directory named
 after the atlas: its path minus the atlas extension), plus an `about.md` describing the atlas. Every existing
@@ -118,7 +140,9 @@ too (a computed field replaces an existing one of the same name). `compress` gzi
 `compress = false` they are plain `.csv`. A field whose output file already exists is skipped, and its writer
 not computed, unless `force = true`. `max_maps` (0 = unlimited, the default) stops after extracting that many
 maps; when set, output filenames get a `-partial` suffix (before the extension) so a partial run never collides
-with a full one's output, and `about.md` notes the limit. `progress` shows a progress bar.
+with a full one's output, and `about.md` notes the limit. `progress` shows a progress bar. Each row ends with the
+map's weight as recorded, in a `map_weight` column, or `log_map_weight` for an atlas of log weights (its
+`"map weights"` parameter is `"logarithmic"`, or `log_weights = true`; see [`mapWeightScale`](@ref)).
 
 Returns the output directory, the paths `written` (`about.md` first, then a CSV per field), the paths `skipped`
 (files that already existed), and the number of maps extracted. An atlas with no maps writes nothing (`written`
@@ -131,7 +155,8 @@ extracted. With `keep_partial`, what a failed run wrote is kept as `<field>.inco
 function extractMapData(atlas::AbstractString, outdir::AbstractString = stripAtlasExt(String(atlas));
                         writers::Union{Nothing,WriterSet} = nothing, compress::Bool = true,
                         force::Bool = false, max_maps::Int = 0,
-                        cores::Int = Threads.nthreads(), progress::Bool = false, keep_partial::Bool = false)
+                        cores::Int = Threads.nthreads(), progress::Bool = false, keep_partial::Bool = false,
+                        log_weights::Bool = false)
     max_maps < 0 && error("extractMapData: max_maps = $max_maps must be ≥ 0.")
     Atlas1 = String(atlas)
     outdir = String(outdir)
@@ -145,6 +170,12 @@ function extractMapData(atlas::AbstractString, outdir::AbstractString = stripAtl
 
     written = String[]
     a = openAtlas(smartOpen(Atlas1, "r"))
+    scale = try
+        mapWeightScale(a; log_weights, caller = "extractMapData")
+    catch
+        close(a)
+        rethrow()
+    end
     if eof(a)
         close(a)
         return (outdir = outdir, written = written, skipped = String[], nmaps = 0)
@@ -161,7 +192,8 @@ function extractMapData(atlas::AbstractString, outdir::AbstractString = stripAtl
     # Always (re)write about.md, regardless of which CSV fields are actually
     # written below -- it should describe the atlas even on a re-run where every
     # target CSV already exists and is skipped.
-    push!(written, writeAboutFile(outdir, Atlas1, a, sort(collect(keys(first.data))); maxMaps = max_maps))
+    push!(written, writeAboutFile(outdir, Atlas1, a, sort(collect(keys(first.data))); maxMaps = max_maps,
+                                    weightScale = scale))
 
     shouldWrite(field) = force || !isfile(joinpath(outdir, field * ext))
 
@@ -197,7 +229,7 @@ function extractMapData(atlas::AbstractString, outdir::AbstractString = stripAtl
             io = smartOpen(tmp, "w")
             push!(tmps, tmp)
             push!(streams, (field, io, width))
-            write(io, headerRow(field, width))
+            write(io, headerRow(field, width, scale))
             write(io, valueRow(first.name, val, width, first.weight))
         end
 

@@ -3,13 +3,13 @@ using Test
 using AtlasUtilities
 
 @testset "public API" begin
-    exported = [:atlasInfo, :listMapData, :listNodes, :extractScripts,
+    exported = [:atlasInfo, :listMapData, :listNodes, :extractScripts, :mapWeightScale, :recordedLogZ,
                 :findRelabeling, :relabelMap, :relabelAtlas, :confusionMatrix, :permutationFromConfusion,
                 :hammingDistance, :Hierarchy, :loadHierarchy, :loadPopulation,
                 :mapDataHistograms, :writeHistograms, :summarizeMapData, :assignmentMatrix, :extractMapData,
                 :extractAssignments, :MapDataSummary, :FieldSummary,
                 :addMapData, :WriterSet, :computeWriters, :writerFields, :listWriters]
-    public_only = [:nodeIdString, :atlasHeaderInfo, :listWriterDetails, :loadGraph]
+    public_only = [:nodeIdString, :atlasHeaderInfo, :listWriterDetails, :loadGraph, :MapWeights]
 
     @test sort(filter(n -> Base.isexported(AtlasUtilities, n) && n != :AtlasUtilities,
                       names(AtlasUtilities))) == sort(exported)

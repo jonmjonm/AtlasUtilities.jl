@@ -26,13 +26,14 @@ include("info.jl")
 include("nodes.jl")
 include("relabel.jl")
 include("writers.jl")       # CycleWalk writers: declared here, defined in ext/AtlasUtilitiesCycleWalkExt
+include("weights.jl")
 include("extract.jl")
 include("extractHistogram.jl")
 include("summarize.jl")
 include("assignments.jl")
 
 # Reading
-export atlasInfo, listMapData, listNodes, extractScripts
+export atlasInfo, listMapData, listNodes, extractScripts, mapWeightScale, recordedLogZ
 # Relabeling
 export findRelabeling, relabelMap, relabelAtlas, confusionMatrix, permutationFromConfusion, hammingDistance,
        Hierarchy, loadHierarchy, loadPopulation
@@ -42,7 +43,7 @@ export mapDataHistograms, writeHistograms, summarizeMapData, assignmentMatrix, e
 # Process (CycleWalk writers)
 export addMapData, WriterSet, computeWriters, writerFields, listWriters
 # Public but not exported, for advanced use.
-public nodeIdString, atlasHeaderInfo, listWriterDetails, loadGraph
+public nodeIdString, atlasHeaderInfo, listWriterDetails, loadGraph, MapWeights
 
 function __init__()
     # Calling a CycleWalk function (`addMapData`, `WriterSet(...)`, ...) without CycleWalk says to load it.

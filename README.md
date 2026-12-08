@@ -383,7 +383,9 @@ cycleWalk_ct_slice/
 Each map is one row. The first column is the map name, then the field's value — a
 scalar is a single column, a vector is one column per entry — and last the map's
 weight, under a header row
-(`name,get_isoperimetric_scores_1,get_isoperimetric_scores_2,…,map_weight`).
+(`name,get_isoperimetric_scores_1,get_isoperimetric_scores_2,…,map_weight`). For an
+atlas of [log weights](#log-map-weights) the last column is `log_map_weight` and
+holds the log weights as recorded.
 
 `about.md` describes the extraction: the source atlas name, the extraction date, and
 the atlas's header information — everything [`mapatlas info`](#mapatlas-info) prints except
@@ -440,6 +442,40 @@ sample is worth), `underflow_weight`/`overflow_weight`, `weighted_mean`,
 `weighted_std`, ..., `weighted_relerr_moments` and `ash_weight`. When the weights
 vary, `summarize-map-data` adds the weighted mean, std and quartiles with the
 effective sample size. A negative or non-finite weight is an error naming the map.
+
+#### Log map weights
+
+An importance-sampled run records each map's *log* weight: CycleWalk's annealed
+importance sampling and annealed SMC do, and mark their atlases with the atlas
+parameter `"map weights": "logarithmic"` (shown by `mapatlas info`). Each weight is
+then the natural log of an importance weight, so a negative log weight is normal and
+a log weight of 0 is a weight of 1. For such an atlas:
+
+- `extract-map-data-histogram` and `summarize-map-data` weigh each map by
+  `exp(logw − shift)`, the `shift` being the largest log weight, so no weight
+  overflows; it is found in the same single pass. The weighted statistics and the
+  effective sample size do not depend on the shift. `total_weight` and `weight_sum`
+  are relative to it: each JSON gives it as `log_weight_shift`, and `total_weight ×
+  exp(log_weight_shift)` is the true total.
+- Both also give the **log total weight**, `log Σ exp(logw)`, and the **log mean
+  weight**, that minus `log(number of maps)` (in `summarize-map-data`'s output and in
+  `about.md`). For annealed importance sampling the log mean weight is the run's
+  estimate of `log(Z_target/Z_base)`, the log ratio of the normalizing constants of
+  the target and base measures, and is labelled so; read it with the effective
+  sample size, as a small one makes it unreliable. Annealed SMC's map weights are
+  the weights since its last resampling, so theirs estimates nothing; instead the
+  run records its own estimate in the header as `"chain.logZ"`, and both give that,
+  labelled `log(Z_target/Z_base)`.
+- `extract-map-data-histogram` also writes a histogram of the log weights themselves,
+  `log_map_weight-histogram.csv/json` (and `summarize-map-data` summarizes it as a
+  field `log_map_weight`): each map counts once, and in the weighted results its own
+  weight, so it shows how widely the weights spread and where the weight lies. A tail
+  far to the right carrying most of the weight goes with a small effective sample
+  size.
+- `extract-map-data` writes the log weights unchanged, in a `log_map_weight` column.
+
+An atlas without the parameter has ordinary weights. For a log-weighted atlas written
+before the parameter existed, pass `--log-weights` to any of these three commands.
 
 ### `mapatlas extract-assignments`
 
