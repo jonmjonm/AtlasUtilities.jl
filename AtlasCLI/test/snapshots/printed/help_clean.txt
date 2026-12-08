@@ -1,0 +1,45 @@
+$ mapatlas clean --help
+
+
+  clean <args> [options] [flags]
+
+
+
+Args
+
+  <src>                                                     the atlas to clean (.jsonl, .jsonl.gz,
+                                                            or .jsonl.bz2).
+
+  <dst>                                                     the cleaned atlas to write (.jsonl,
+                                                            .jsonl.gz, or .jsonl.bz2).
+
+
+
+Options
+
+  --remove <keys>                                           more atlas-parameter keys to take out, comma-separated (e.g.
+                                                            notes,run_label).
+
+  --keep <keys>                                             keys to leave exactly as they are, paths and all, comma-
+                                                            separated (e.g. user).
+
+
+
+Flags
+
+  --keep-script                                             keep the script and the files it includes. Their text is not
+                                                            changed, so look it over before sharing.
+
+  --keep-config                                             keep the TOML config. Its text is not changed, so look it
+                                                            over before sharing.
+
+  --quiet                                                   do not print what was taken out (a --remove key
+                                                            not in the header is still reported).
+
+  --keep-partial                                            if the command fails partway, keep what it wrote, as
+                                                            OUT.incomplete.EXT, for debugging (otherwise nothing is
+                                                            left; an existing output is never replaced by an incomplete
+                                                            one).
+
+  -h, --help                                                Print this help message.
+[exit 0]

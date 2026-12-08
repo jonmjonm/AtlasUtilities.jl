@@ -17,6 +17,28 @@ Commands
                                                             graph is supplied via --config and/or the column
                                                             flags.
 
+  clean                                                     Copy atlas src to dst without the
+                                                            personal information in its header, for sharing. Taken out
+                                                            of the atlas parameters: who ran it (user,
+                                                            user_full_name); the embedded sources, whose text
+                                                            can hold anything (script,
+                                                            script_includes with
+                                                            script_includes_unresolved and
+                                                            script_includes_skipped, and
+                                                            toml_config); and directories:
+                                                            script_name and toml_config_file are
+                                                            kept as bare file names, and every other value that is an
+                                                            absolute path, at any depth (such as the graph of
+                                                            each added map data entry), is cut to its file
+                                                            name, as is the header description if it is one.
+                                                            The run parameters, dates, free text such as
+                                                            notes, and the maps are kept; the maps are copied
+                                                            byte for byte, so dst has the format version of
+                                                            src (see mapatlas convert). Only whole
+                                                            values are recognised as paths, so check free text by eye
+                                                            with mapatlas info. dst replaces any
+                                                            file of that name, and may be src itself.
+
   convert                                                   Convert atlas src to Atlas format version --
                                                             to (1 or 2), writing dst.
                                                             ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

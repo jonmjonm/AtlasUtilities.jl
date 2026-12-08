@@ -3,8 +3,8 @@
 
 # The library functions whose error messages start with their name (`relabelAtlas: ...`); in a command's errors
 # that becomes the command (`mapatlas relabel: ...`).
-const LIBRARY_FUNCTIONS = Set(["atlasInfo", "listMapData", "listNodes", "extractScripts", "relabelAtlas",
-                               "mapDataHistograms", "writeHistograms", "summarizeMapData", "assignmentMatrix",
+const LIBRARY_FUNCTIONS = Set(["atlasInfo", "listMapData", "listNodes", "extractScripts", "cleanAtlas",
+                               "relabelAtlas", "mapDataHistograms", "writeHistograms", "summarizeMapData", "assignmentMatrix",
                                "extractMapData", "extractAssignments", "addMapData", "WriterSet", "computeWriters",
                                "loadGraph", "listWriters", "listWriterDetails", "mapWeightScale",
                                "recordedLogZ", "writeAtlasViewer", "serveAtlasViewer", "loadViewerGeometry",
@@ -15,7 +15,8 @@ const KEYWORD_FLAGS = Dict(k => "--" * replace(k, '_' => '-') for k in
     ["graph", "config", "pop_col", "node_col", "area_col", "border_col", "edge_perimeter_col", "node_data",
      "vote_cols", "overwrite", "force", "max_maps", "burn_in", "map", "first_map", "population_attr", "bin_range",
      "bin_num", "bins", "moment_powers", "integer", "keep_partial", "log_weights", "every", "range", "key",
-     "key_join", "county_column", "align", "title", "port", "fps", "width", "max_frames"])
+     "key_join", "county_column", "align", "title", "port", "fps", "width", "max_frames", "remove",
+     "keep", "keep_script", "keep_config"])
 KEYWORD_FLAGS["population_file"] = "--weight-population"
 KEYWORD_FLAGS["writers"] = "--add"
 KEYWORD_FLAGS["field"] = "--show"
@@ -164,4 +165,16 @@ function openInBrowser(target::AbstractString)
     Sys.which(opener) === nothing && return println("could not open a browser; open $target yourself")
     run(`$opener $(occursin("://", target) ? target : abspath(target))`; wait = false)
     return nothing
+end
+
+"Print what `cleanAtlas` did, as `mapatlas clean` reports it; with `quiet`, only the `--remove` keys not found."
+function printCleaned(r, dst; quiet::Bool = false)
+    if !quiet
+        println("cleaned $(r.maps) maps (format v$(r.formatVersion)): $dst")
+        println("  removed: ", isempty(r.removed) ? "nothing" : join(r.removed, ", "))
+        isempty(r.shortened) || println("  cut to file names: ", join(r.shortened, ", "))
+    end
+    isempty(r.absent) && return
+    msg = "mapatlas clean: not in the header, so not removed (--remove): " * join(r.absent, ", ")
+    quiet ? println(stderr, msg) : printBoth(msg)
 end

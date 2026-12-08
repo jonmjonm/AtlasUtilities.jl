@@ -12,12 +12,13 @@ in two packages that live in this repository:
   See [library.md](library.md). `using CycleWalk` adds the CycleWalk writer statistics.
 - **AtlasCLI** ([`AtlasCLI/`](AtlasCLI)): the `mapatlas` command, built on the library.
 
-`mapatlas` has twelve subcommands:
+`mapatlas` has thirteen subcommands:
 
 | Command | What it does |
 |---------|--------------|
 | `mapatlas info <atlas> [--extract-script] [--force]` | Print an atlas file's header — the metadata line, the atlas-parameter line, and the data field names found in its first map. The bulky embedded sources (`script`, `script_includes`, `toml_config`) are never printed; `--extract-script` writes each to its own file in the current directory instead. |
 | `mapatlas convert <src> <dst> [--to 1\|2] [--quiet]` | Convert an atlas between Atlas format versions 1 and 2 (default `--to 2`), copying everything but the district assignment byte for byte. |
+| `mapatlas clean <src> <dst> [--keep-script] [--keep-config] [--remove <keys>] [--keep <keys>] [--quiet]` | Copy an atlas without the personal information in its header (who ran it, the embedded sources, directories), for sharing; the maps are copied byte for byte. |
 | `mapatlas list-map-data <atlas>` | List the names of the data fields (e.g. `log_spanning_trees`) contained in the atlas's first map, one per line. |
 | `mapatlas list-nodes <atlas> [--map k]` | List the node ids in the atlas's k-th map (k=1 by default) as a JSON array of strings. |
 | `mapatlas relabel <Atlas1> <Atlas2> [<graph.json>] [--first-map] [--quiet] [--weight-population <pop.json> --population-attr <attr>]` | Relabel district numbers across every map in atlas `Atlas1` so consecutive maps stay as consistent as possible, writing the result to `Atlas2`. |
@@ -169,6 +170,34 @@ stops the conversion with an error naming the line and map. Reading v2 needs Atl
 AtlasIO.py from v0.2.1, or the `atlasio` package, which has the same converter: `python -m atlasio convert`).
 
 `mapatlas relabel` and `mapatlas add` keep their input's format version: given a v2 atlas they write a v2 atlas.
+
+### `mapatlas clean`
+
+```bash
+mapatlas clean run.jsonl.gz shared.jsonl.gz
+mapatlas clean run.jsonl.gz shared.jsonl.gz --keep-script --keep-config
+mapatlas clean run.jsonl.gz shared.jsonl.gz --remove notes,run_label
+```
+
+Copies an atlas for sharing, without the personal information CycleWalk records in its header. Taken out of
+the atlas parameters:
+
+- who ran it: `user` and `user_full_name`;
+- the embedded sources, whose text can hold anything: `script`, `script_includes` (with
+  `script_includes_unresolved` and `script_includes_skipped`) and `toml_config`;
+- directories: `script_name` and `toml_config_file` are kept as bare file names, and every other value that
+  is an absolute path, at any depth (such as the `graph` of each `added map data` entry), is cut to its file
+  name, as is the header's `description` if it is one;
+- the keys named by `--remove` (comma-separated).
+
+`--keep-script` keeps the script and the files it includes, and `--keep-config` keeps the TOML config. Their text
+is not changed, so look it over before sharing; the recorded directories of those files are still cut to file
+names. `--keep` names any other keys to leave exactly as they are, paths and all. The run parameters,
+dates, free text such as `notes`, and the maps are kept; the maps are copied byte for byte, so the copy has the
+input's format version (convert it with `mapatlas convert`). Only whole values are recognised as paths, so look
+over the free text with `mapatlas info` before sharing. The command prints what it took out; a `--remove` key the
+header does not have is reported, even with `--quiet`. The output replaces any file of that name and may be the
+input itself; a run that fails leaves no output (`--keep-partial` keeps what it wrote, for debugging).
 
 ### `mapatlas list-map-data`
 

@@ -1,0 +1,4 @@
+$ mapatlas clean v2_cycleWalk_ct_slice.jsonl.gz c.jsonl.gz
+cleaned 41 maps (format v2): c.jsonl.gz
+  removed: user, user_full_name, script
+[exit 0]
