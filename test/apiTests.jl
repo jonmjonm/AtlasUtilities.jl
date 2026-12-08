@@ -8,7 +8,8 @@ using AtlasUtilities
                 :hammingDistance, :Hierarchy, :loadHierarchy, :loadPopulation,
                 :mapDataHistograms, :writeHistograms, :summarizeMapData, :assignmentMatrix, :extractMapData,
                 :extractAssignments, :MapDataSummary, :FieldSummary,
-                :addMapData, :WriterSet, :computeWriters, :writerFields, :listWriters]
+                :addMapData, :WriterSet, :computeWriters, :writerFields, :listWriters,
+                :ViewerGeometry, :loadViewerGeometry]
     public_only = [:nodeIdString, :atlasHeaderInfo, :listWriterDetails, :loadGraph, :MapWeights]
 
     @test sort(filter(n -> Base.isexported(AtlasUtilities, n) && n != :AtlasUtilities,

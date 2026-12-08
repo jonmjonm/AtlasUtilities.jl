@@ -15,9 +15,11 @@ TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 
 [weakdeps]
 CycleWalk = "ac9cec89-1413-42d8-a7d6-c246d938c565"
+Shapefile = "8e980c4a-a4fe-5da2-b3a7-4b4b0353a2f4"
 
 [extensions]
 AtlasUtilitiesCycleWalkExt = "CycleWalk"
+AtlasUtilitiesShapefileExt = "Shapefile"
 
 [compat]
 Aqua = "0.8"
@@ -28,6 +30,7 @@ Hungarian = "0.7"
 JSON = "1.6"
 LinearAlgebra = "1.11"
 ProgressMeter = "1.11"
+Shapefile = "0.13"
 StreamHistogram = "0.2.2"
 TOML = "1"
 Test = "1.11"
@@ -38,4 +41,4 @@ Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "Test", "CycleWalk"]
+test = ["Aqua", "Test", "CycleWalk", "Shapefile"]
