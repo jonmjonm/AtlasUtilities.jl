@@ -118,7 +118,7 @@ the conversion with an error naming the line and map. The two versions are descr
 end
 
 """
-Copy atlas `src` to `dst` without the personal information in its header, for sharing. Taken out of the atlas parameters: who ran it (`user`, `user_full_name`); the embedded sources, whose text can hold anything (`script`, `script_includes` with `script_includes_unresolved` and `script_includes_skipped`, and `toml_config`); and directories: `script_name` and `toml_config_file` are kept as bare file names, and every other value that is an absolute path, at any depth (such as the `graph` of each `added map data` entry), is cut to its file name, as is the header `description` if it is one. The run parameters, dates, free text such as `notes`, and the maps are kept; the maps are copied byte for byte, so `dst` has the format version of `src` (see `mapatlas convert`). Only whole values are recognised as paths, so check free text by eye with `mapatlas info`. `dst` replaces any file of that name, and may be `src` itself.
+Copy atlas `src` to `dst` without the personal information in its header, for sharing. Taken out of the atlas parameters: who ran it (`user`, `user_full_name`); the embedded sources, whose text can hold anything (`script`, `script_includes` with `script_includes_unresolved` and `script_includes_skipped`, and `toml_config`); and directories: `script_name` and `toml_config_file` are kept as bare file names, and every other value that is an absolute path, at any depth (such as the `graph` of each `added map data` entry), is cut to its file name, as is the header `description` if it is one; a path ending in a user name becomes `[user]`, and in `notes` and `description` only the words that are paths are cut. The run parameters, dates, free text such as `notes`, and the maps are kept; the maps are copied byte for byte, so `dst` has the format version of `src` (see `mapatlas convert`). Only whole values are recognised as paths, so check free text by eye with `mapatlas info`. `dst` replaces any file of that name, and may be `src` itself.
 
 # Args
 
@@ -128,11 +128,11 @@ Copy atlas `src` to `dst` without the personal information in its header, for sh
 # Options
 
 - `--remove <keys>`: more atlas-parameter keys to take out, comma-separated (e.g. `notes,run_label`).
-- `--keep <keys>`: keys to leave exactly as they are, paths and all, comma-separated (e.g. `user`).
+- `--keep <keys>`: keys to leave exactly as they are, paths and all, comma-separated (e.g. `user`). A key the header does not have is an error.
 
 # Flags
 
-- `--keep-script`: keep the script and the files it includes. Their text is not changed, so look it over before sharing.
+- `--keep-script`: keep the script and the files it includes. Their text is not changed, so look it over before sharing. The list of includes that could not be followed is removed all the same.
 - `--keep-config`: keep the TOML config. Its text is not changed, so look it over before sharing.
 - `--quiet`: do not print what was taken out (a `--remove` key not in the header is still reported).
 - `--keep-partial`: if the command fails partway, keep what it wrote, as OUT.incomplete.EXT, for debugging

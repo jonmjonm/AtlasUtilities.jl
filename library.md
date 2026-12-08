@@ -149,9 +149,11 @@ library form of `mapatlas clean`). Taken out of the atlas parameters: `"user"` a
 embedded sources (`"script"`, `"script_includes"` with `"script_includes_unresolved"` and
 `"script_includes_skipped"`, and `"toml_config"`); and directories: `"script_name"` and `"toml_config_file"`
 become bare file names, and every other string that is an absolute path, at any depth, is cut to its file name
-(keys too), as is the header's `"description"` if it is one. `remove` names more top-level keys to take out;
+(keys too), as is the header's `"description"` if it is one. A path that ends in a user's name becomes `"[user]"`,
+and in `"notes"` and the description only the words that are paths are cut. `remove` names more top-level keys to take out;
 `keep_script` keeps the script and the files it includes, and `keep_config` the TOML config (their text unchanged,
-recorded directories still cut to file names); `keep` names keys to leave exactly as they are. The maps are copied byte for byte, so `dst` has `src`'s format
+recorded directories still cut to file names, and `"script_includes_unresolved"` still removed); `keep` names keys
+to leave exactly as they are, and naming one the header does not have is an error. The maps are copied byte for byte, so `dst` has `src`'s format
 version, and a header with nothing to take out is copied unchanged.
 
 Returns the number of maps, the format version (`"1"` or `"2"`), the keys removed, where a path was cut
