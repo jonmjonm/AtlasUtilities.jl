@@ -2,8 +2,8 @@
 #
 # A sampler that weights its maps by importance (CycleWalk's annealed importance sampling and annealed SMC)
 # records each map's natural-log weight, and says so with the atlas parameter `"map weights" => "logarithmic"`.
-# A log weight is known only up to a constant added to every weight of the run, so only differences between the
-# weights of one atlas mean anything: a log weight of 0 is a weight of 1 and a negative one is fine. An atlas
+# A log weight of 0 is a weight of 1 and a negative one is fine. Histograms weigh each map by
+# `exp(logw - shift)`, the shift being the largest log weight, found in one pass (see `linearWeights!`). An atlas
 # without the parameter has linear weights (every ordinary MCMC atlas, each map weighing 1), as does one that
 # says `"map weights" => "linear"`.
 #
@@ -37,54 +37,98 @@ function mapWeightScale(atlas; log_weights::Bool = false, caller::AbstractString
 end
 
 """
-    linearWeight(m, scale, shift; caller) -> Float64
+    recordedWeight(m, scale; caller) -> Float64
 
-Map `m`'s weight as a linear weight. Under `scale = :linear` that is the recorded weight, which must be finite
-and nonnegative. Under `:log` it is `exp(logw - shift)`, where `logw`, the recorded weight, must be a number
-below `+Inf`; subtracting `shift` keeps it from overflowing. Errors name the map.
+Map `m`'s weight as the atlas records it, checked: under `scale = :linear` a finite, nonnegative weight; under
+`:log` a log weight, a number below `Inf`. Errors name the map; `caller` starts them.
 """
-function linearWeight(m, scale::Symbol, shift::Float64; caller::AbstractString)
+function recordedWeight(m, scale::Symbol; caller::AbstractString)
     w = Float64(m.weight)
     if scale === :log
         (isnan(w) || w == Inf) &&
             error("$caller: map \"$(m.name)\" has log weight $(m.weight); log weights must be numbers below Inf.")
-        return exp(w - shift)
+    else
+        (isfinite(w) && w >= 0) ||
+            error("$caller: map \"$(m.name)\" has weight $(m.weight); map weights must be finite and nonnegative.")
     end
-    (isfinite(w) && w >= 0) ||
-        error("$caller: map \"$(m.name)\" has weight $(m.weight); map weights must be finite and nonnegative.")
     return w
 end
 
-"""A log weight more than this far above the shift could overflow the weighted moments (a field value to the
-8th power, times the weight), so the run starts over with the largest log weight as the shift."""
-const LOG_SHIFT_HEADROOM = 30.0
+"""
+    WeightShift(scale)
+
+The running state that turns recorded map weights into the weights histograms are fed (see
+[`linearWeights!`](@ref)): the `scale`, the `shift` (the largest log weight so far, `-Inf` before any), and the
+total of the weights fed, relative to the shift.
+"""
+mutable struct WeightShift
+    scale::Symbol
+    shift::Float64
+    total::Float64
+end
+WeightShift(scale::Symbol) = WeightShift(scale, scale === :log ? -Inf : 0.0, 0.0)
 
 """
-    maxLogWeight(atlas, burn_in, max_maps, cores; caller) -> Float64
+    linearWeights!(state, ws, hists) -> Vector{Float64}
 
-The largest log weight among the maps of the atlas at path `atlas` that a histogram run reads (those after
-`burn_in`, at most `max_maps` of them, 0 meaning all).
+The weights to feed histograms for a batch of maps whose recorded weights are `ws`. Linear weights are returned as
+they are. Log weights become `exp(logw - shift)`, `shift` being the largest log weight so far: when the batch holds
+a larger one, everything already in `hists` (a vector of `StreamingHistogram`s or vectors of them) is first scaled
+by `exp(old shift - new shift)` with `scaleWeights!`, so every weight fed stays at most 1.
 """
-function maxLogWeight(atlas::String, burn_in::Int, max_maps::Int, cores::Int; caller::AbstractString)
-    a = openAtlas(smartOpen(atlas, "r"))
-    best = -Inf
-    try
-        try
-            skipMap(a; numSkip = burn_in)
-        catch e
-            e isa EOFError || rethrow()
-        end
-        n = 0
-        locatingErrors(atlas, () -> burn_in + n + 1) do
-            for w in eachMapData(m -> Float64(m.weight), a; max = max_maps == 0 ? typemax(Int) : max_maps,
-                                 ntasks = cores)
-                isnan(w) && error("$caller: a map has log weight NaN; log weights must be numbers below Inf.")
-                best = max(best, w)
-                n += 1
-            end
-        end
-    finally
-        close(a)
+function linearWeights!(state::WeightShift, ws::AbstractVector{Float64}, hists)
+    if state.scale === :linear
+        state.total += sum(ws; init = 0.0)
+        return ws
     end
-    return best
+    top = maximum(ws; init = -Inf)
+    if top > state.shift
+        if isfinite(state.shift)
+            c = exp(state.shift - top)
+            for h in hists
+                h isa StreamingHistogram ? scaleWeights!(h, c) : foreach(oh -> scaleWeights!(oh, c), h)
+            end
+            state.total *= c
+        end
+        state.shift = top
+    end
+    lin = exp.(ws .- state.shift)
+    state.total += sum(lin; init = 0.0)
+    return lin
+end
+
+"""
+    MapWeights
+
+What [`mapDataHistograms`](@ref) reports about the weights of the maps it read: `scale` (`:linear` or `:log`, see
+[`mapWeightScale`](@ref)), `nmaps`, and `log_total_weight`, the log of their total weight, `log Σ exp(logw)` for log
+weights (computed without overflow), `log Σ w` for linear ones. `shift` is what the log weights were shifted by
+before they were exponentiated (the largest of them; 0 for linear weights): a histogram's `totalweight` times
+`exp(shift)` is its true total weight. `log_mean_weight(w)` is `log_total_weight - log(nmaps)`, which for annealed
+importance sampling estimates `log(Z_target / Z_base)`.
+"""
+struct MapWeights
+    scale::Symbol
+    nmaps::Int
+    shift::Float64
+    log_total_weight::Float64
+end
+MapWeights(state::WeightShift, nmaps::Int) =
+    MapWeights(state.scale, nmaps, state.scale === :log ? state.shift : 0.0,
+               (state.scale === :log ? state.shift : 0.0) + log(state.total))
+
+"`log_total_weight - log(nmaps)`: the log of the maps' mean weight."
+log_mean_weight(w::MapWeights) = w.log_total_weight - log(w.nmaps)
+
+"""
+    estimatesLogZ(atlas) -> Bool
+
+Whether the atlas (open) comes from annealed importance sampling, whose mean map weight estimates
+`Z_target / Z_base` (its `"chain.run"` parameter names it). Annealed SMC's map weights do not: they are the weights
+since its last resampling.
+"""
+function estimatesLogZ(atlas)
+    p = atlas.atlasParam
+    p isa AbstractDict || return false
+    return occursin("annealed importance sampling", string(get(p, "chain.run", "")))
 end

@@ -6,14 +6,19 @@
 
 - An atlas whose parameter `"map weights"` is `"logarithmic"` records each map's natural-log weight (CycleWalk's
   annealed importance sampling and annealed SMC). `mapatlas extract-map-data-histogram` and
-  `summarize-map-data` now weigh each map by the exponential of its log weight, after subtracting one shift
-  shared by every map; before, a negative log weight was an error and the others were used as if linear.
-  `summarize-map-data` prints `Map weights: logarithmic`, and `about.md` says how the weights were used.
+  `summarize-map-data` now weigh each map by `exp(logw - shift)`, the shift being the largest log weight, found
+  in the same single pass (with StreamHistogram's `scaleWeights!`); before, a negative log weight was an error and
+  the others were used as if linear. Each JSON gives the shift as `log_weight_shift`.
+- For such an atlas, `summarize-map-data` and `about.md` give the log total weight and log mean weight; for
+  annealed importance sampling the log mean weight is labelled as the estimate of `log(Z_target/Z_base)`.
 - `extract-map-data` names the weight column `log_map_weight` for such an atlas (the values are unchanged).
 - `--log-weights` (`log_weights = true` in the library) reads an atlas written before the parameter existed as
   log-weighted.
-- New exported function `mapWeightScale(atlas)`; `assignmentMatrix` also returns `weightScale`, and
-  `MapDataSummary` has a `weight_scale` field.
+- New exported function `mapWeightScale(atlas)`. `mapDataHistograms` also returns a `MapWeights` (public: the
+  scale, number of maps, shift and log total weight), which `writeHistograms` takes as `map_weights`.
+  `assignmentMatrix` also returns `weightScale`; `MapDataSummary` has `weight_scale`, `log_total_weight` and
+  `estimates_log_z` fields.
+- Needs StreamHistogram with `scaleWeights!`.
 - The `mapatlas add --list-writers` snapshot names CycleWalk 0.2.7.
 
 ## [0.4.0]

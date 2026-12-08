@@ -109,8 +109,7 @@ mapWeightScale(atlas; log_weights = false) -> Symbol      # an atlas already ope
 ```
 
 How the atlas records its map weights: `:log` when its `"map weights"` parameter is `"logarithmic"` (CycleWalk's
-annealed importance sampling and annealed SMC atlases: each weight is the natural log of an importance weight,
-known up to a constant shared by every map), `:linear` when it is `"linear"` or absent. `log_weights = true` reads
+annealed importance sampling and annealed SMC atlases: each weight is the natural log of an importance weight), `:linear` when it is `"linear"` or absent. `log_weights = true` reads
 an atlas without the parameter as `:log`, for one written before the parameter existed; it is an error with an
 atlas that says `"linear"`, as is any other value of the parameter. The analysis functions below take the same
 `log_weights` keyword.
@@ -195,7 +194,8 @@ result (at the REPL, or with `show(io, MIME"text/plain"(), s)`) gives the text o
 `print(s)` gives one line. Both types, `MapDataSummary` and `FieldSummary`, are exported. As data: `s.nmaps`, and `s.fields[name]`, a summary with
 `nobs`, `min`, `max`, `unweighted` (`mean`, `std`, `quartiles`, ...), `weighted` (or `nothing`),
 `effective_sample_size` and `total_weight`, or a vector of them for a vector field; and `s.weight_scale`,
-`:linear` or `:log` (see [`mapWeightScale`](#mapweightscale)).
+`:linear` or `:log` (see [`mapWeightScale`](#mapweightscale)); for log weights also `s.log_total_weight` and
+`s.estimates_log_z` (whether the log mean weight estimates `log(Z_target/Z_base)`: annealed importance sampling).
 
 ```julia
 s = summarizeMapData("atlas.jsonl.gz")
@@ -209,7 +209,7 @@ s.fields["get_log_spanning_forests"].unweighted.mean
 mapDataHistograms(atlasPath; writers = nothing, burn_in = 0, max_maps = 0, sort_values = true,
                   cores, progress = false, integer = false, bin_range = nothing, bin_num = 50,
                   bins = nothing, moment_powers = [1, 2, 4, 8], log_weights = false)
-    -> (Dict{String,Union{StreamingHistogram,Vector{StreamingHistogram}}}, nmaps)
+    -> (Dict{String,Union{StreamingHistogram,Vector{StreamingHistogram}}}, nmaps, mapWeights)
 ```
 
 Reads the atlas once and accumulates each field into a
@@ -218,9 +218,11 @@ one per index for a vector field. With `sort_values` (the default) each map's ve
 histogram `j` holds the `j`-th smallest value of each map, comparable across maps even when district labels are
 not. `writers` (a [`WriterSet`](#writers)) also computes writer fields. Every value is added with its map's
 weight, so each histogram answers unweighted and weighted questions; a negative or non-finite weight is an error.
-For an atlas of log weights (see [`mapWeightScale`](#mapweightscale)) each map counts `exp(logw - shift)`, one
-`shift` for all maps: the weighted statistics and `effectivesamplesize` are those of `exp(logw)`, and
-`totalweight` is relative to the shift.
+For an atlas of log weights (see [`mapWeightScale`](#mapweightscale)) each map counts `exp(logw - shift)`, the
+`shift` being the largest log weight, found in the same single pass: the weighted statistics and
+`effectivesamplesize` are those of `exp(logw)`, and `totalweight` is relative to the shift. `mapWeights`, an
+`AtlasUtilities.MapWeights`, gives `scale`, `nmaps`, `shift` and `log_total_weight` (`log Σ exp(logw)`, or
+`log Σ w`); `AtlasUtilities.log_mean_weight(mapWeights)` subtracts `log(nmaps)`.
 
 ```julia
 using AtlasUtilities, StreamHistogram
@@ -234,14 +236,15 @@ weightedMean(h[1]), effectivesamplesize(h[1])
 
 ```julia
 writeHistograms(outdir, hists; atlas = nothing, burn_in = 0, max_maps = 0, compress = true, force = false,
-                log_weights = false)
+                map_weights = nothing)
     -> (written, skipped)
 ```
 
 Writes each field's histograms to `<field>-histogram.csv[.gz]` (the exact bins) and
 `<field>-histogram.json[.gz]` (the statistics), and with `atlas` given an `about.md` (listed first in
 `written`). A nonzero `max_maps` adds `-partial` to the file names; pass the `burn_in` and `max_maps` the
-histograms were built with (and `log_weights`, for `about.md` to say the weights were log weights).
+histograms were built with, and the `map_weights` that came with them (for log weights, `about.md` then gives the
+log total and mean weight, and each JSON the `log_weight_shift`).
 
 ### `extractMapData`
 

@@ -448,16 +448,22 @@ effective sample size. A negative or non-finite weight is an error naming the ma
 An importance-sampled run records each map's *log* weight: CycleWalk's annealed
 importance sampling and annealed SMC do, and mark their atlases with the atlas
 parameter `"map weights": "logarithmic"` (shown by `mapatlas info`). Each weight is
-then the natural log of an importance weight known only up to a constant shared by
-every map of the run, so a negative log weight is normal and a log weight of 0 is a
-weight of 1. For such an atlas:
+then the natural log of an importance weight, so a negative log weight is normal and
+a log weight of 0 is a weight of 1. For such an atlas:
 
 - `extract-map-data-histogram` and `summarize-map-data` weigh each map by
-  `exp(logw − shift)`, one `shift` for every map (the first map's log weight, or the
-  largest when a later one is far above it). The weighted statistics and the
-  effective sample size do not depend on the shift; `total_weight` and `weight_sum`
-  do, so read them only relative to each other. `summarize-map-data` prints
-  `Map weights: logarithmic`, and `about.md` says how the weights were used.
+  `exp(logw − shift)`, the `shift` being the largest log weight, so no weight
+  overflows; it is found in the same single pass. The weighted statistics and the
+  effective sample size do not depend on the shift. `total_weight` and `weight_sum`
+  are relative to it: each JSON gives it as `log_weight_shift`, and `total_weight ×
+  exp(log_weight_shift)` is the true total.
+- Both also give the **log total weight**, `log Σ exp(logw)`, and the **log mean
+  weight**, that minus `log(number of maps)` (in `summarize-map-data`'s output and in
+  `about.md`). For annealed importance sampling the log mean weight is the run's
+  estimate of `log(Z_target/Z_base)`, the log ratio of the normalizing constants of
+  the target and base measures, and is labelled so; read it with the effective
+  sample size, as a small one makes it unreliable. (Annealed SMC's map weights are
+  the weights since its last resampling, so theirs estimates nothing.)
 - `extract-map-data` writes the log weights unchanged, in a `log_map_weight` column.
 
 An atlas without the parameter has ordinary weights. For a log-weighted atlas written

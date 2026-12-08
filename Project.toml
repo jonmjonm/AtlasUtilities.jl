@@ -13,6 +13,9 @@ ProgressMeter = "92933f4c-e287-5a05-a399-4b506db050ca"
 StreamHistogram = "0a470d28-1c1c-4ee3-bac4-41d402736bfc"
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 
+[sources]
+StreamHistogram = {path = "../StreamHistogram.jl"}   # TEMPORARY: scaleWeights! (StreamHistogram branch scale-weights); replace with a compat bump once released
+
 [weakdeps]
 CycleWalk = "ac9cec89-1413-42d8-a7d6-c246d938c565"
 

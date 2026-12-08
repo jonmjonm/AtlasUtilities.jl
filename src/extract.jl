@@ -69,7 +69,8 @@ end
 # ---------------------------------------------------------------------------
 
 """
-    writeAboutFile(outdir, Atlas1, atlas, fieldNames; burnIn = 0, maxMaps = 0, weightScale = :linear) -> String
+    writeAboutFile(outdir, Atlas1, atlas, fieldNames; burnIn = 0, maxMaps = 0, weightScale = :linear,
+                   mapWeights = nothing) -> String
 
 Write an `about.md` into `outdir` describing the extraction: the source atlas name,
 the extraction date, and the atlas's header information -- everything `mapatlas info`
@@ -79,11 +80,13 @@ the TOML config (see `atlasHeaderInfo`) -- including
 `log_spanning_trees`). When `burnIn`/`maxMaps` are nonzero (a `--burn-in`/`--max-maps`
 run), a line noting each is added -- `maxMaps` in particular marks the extraction as
 partial (see the output files' `-partial` suffix). `weightScale = :log` (an atlas of log weights; see
-[`mapWeightScale`](@ref)) adds a line saying how the map weights are written and used. Returns the path written.
+[`mapWeightScale`](@ref)) adds a line saying how the map weights are written and used, and `mapWeights` (a
+[`MapWeights`](@ref), for histograms) one giving the log of their total and mean weight. Returns the path written.
 """
 function writeAboutFile(outdir::AbstractString, Atlas1::AbstractString, atlas,
                         fieldNames::AbstractVector{<:AbstractString};
-                        burnIn::Int = 0, maxMaps::Int = 0, weightScale::Symbol = :linear)
+                        burnIn::Int = 0, maxMaps::Int = 0, weightScale::Symbol = :linear,
+                        mapWeights::Union{Nothing,MapWeights} = nothing)
     path = joinpath(outdir, "about.md")
     open(path, "w") do io
         println(io, "# ", basename(String(Atlas1)), " — extracted map data")
@@ -97,10 +100,16 @@ function writeAboutFile(outdir::AbstractString, Atlas1::AbstractString, atlas,
                               " (`--max-maps ", maxMaps, "`); output files are ",
                               "suffixed `-partial`.")
         weightScale === :log && println(io, "- **Map weights:** logarithmic. Each map's recorded weight is the ",
-                                        "natural log of its importance weight, known up to a constant shared by ",
-                                        "every map: per-map CSVs give it as `log_map_weight`; histograms weigh ",
-                                        "each map by `exp(log_map_weight - shift)`, one shift for all maps, so ",
-                                        "only their weight totals depend on the shift.")
+                                        "natural log of its importance weight: per-map CSVs give it as ",
+                                        "`log_map_weight`; histograms weigh each map by `exp(log_map_weight - ",
+                                        "shift)`, the shift being the largest log weight (`log_weight_shift` in ",
+                                        "each JSON), so only their weight totals depend on it.")
+        if weightScale === :log && mapWeights !== nothing
+            println(io, "- **Log total weight:** ", mapWeights.log_total_weight, "; **log mean weight:** ",
+                    log_mean_weight(mapWeights), " over ", mapWeights.nmaps, " map(s)",
+                    estimatesLogZ(atlas) ? " (annealed importance sampling: it estimates `log(Z_target/Z_base)`)" : "",
+                    ".")
+        end
         println(io)
         println(io, "Atlas header below (the same information `mapatlas info` prints; the ",
                     "embedded generating script is omitted):")

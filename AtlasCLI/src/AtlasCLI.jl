@@ -389,12 +389,12 @@ Like `extract-map-data`, but instead of writing per-map CSV rows, accumulate the
         ws = isempty(add) ? nothing :
              cliWriterSet(add; config, graph, pop_col, node_col, area_col, border_col, edge_perimeter_col,
                           node_data, vote_cols)
-        hists, _ = mapDataHistograms(atlas1; writers = ws, burn_in = burn_in, max_maps = max_maps,
+        hists, _, mw = mapDataHistograms(atlas1; writers = ws, burn_in = burn_in, max_maps = max_maps,
                                      sort_values = !no_sort, progress = !quiet, integer = parsedInteger,
                                      bin_range = parsedBinRange, bin_num = bin_num, bins = parsedBins,
                                      moment_powers = parsedPowers, log_weights = log_weights)
         r = writeHistograms(outdir, hists; atlas = atlas1, burn_in = burn_in, max_maps = max_maps,
-                            compress = !no_compression, force = force, log_weights = log_weights)
+                            compress = !no_compression, force = force, map_weights = mw)
         isempty(r.skipped) || @info "extract-map-data-histogram: skipping existing file(s) " *
             "(use --force to overwrite): " * join(r.skipped, ", ")
         quiet || println("Wrote ", length(r.written) - 1, " file(s) + about.md to ", outdir, "/")

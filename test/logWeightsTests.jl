@@ -7,11 +7,17 @@ using Test
 using AtlasIO
 using StreamHistogram
 using AtlasUtilities: mapDataHistograms, extractMapData, summarizeMapData, assignmentMatrix, mapWeightScale,
-                      stripAtlasExt, LOG_SHIFT_HEADROOM
+                      stripAtlasExt, MapWeights, log_mean_weight
+import JSON
 
-"`reweighted`, with the atlas parameter `\"map weights\" => value` (none when `value === nothing`)."
-withScale(weightOf, value = "logarithmic") =
-    reweighted(weightOf; param = p -> (value === nothing || (p["map weights"] = value); p))
+"""`reweighted`, with the atlas parameter `"map weights" => value` (none when `value === nothing`), and
+`"chain.run" => run` when `run` is given."""
+withScale(weightOf, value = "logarithmic"; run = nothing) =
+    reweighted(weightOf; param = p -> (value === nothing || (p["map weights"] = value);
+                                       run === nothing || (p["chain.run"] = run); p))
+
+"`log Σ exp(lw)`, without overflow."
+logsumexp(lw) = (m = maximum(lw); m + log(sum(exp.(lw .- m))))
 
 scaleOf(path; kw...) = openAtlas(a -> mapWeightScale(a; kw...), path)
 
@@ -45,48 +51,61 @@ end
     end
 
     @testset "the weighted statistics are those of exp(log weight)" begin
-        hs, nmaps = mapDataHistograms(src)
+        hs, nmaps, mw = mapDataHistograms(src)
         @test nmaps == length(ms) && any(<(0), lw)
         μ = sum(w .* x) / sum(w)
         @test weightedMean(hs[f]) ≈ μ rtol = 1e-12
         @test weightedVariance(hs[f]) ≈ sum(w .* (x .- μ) .^ 2) / sum(w) rtol = 1e-10
         @test effectivesamplesize(hs[f]) ≈ sum(w)^2 / sum(w .^ 2) rtol = 1e-12
-        # the shift is the first map's log weight
-        @test totalweight(hs[f]) ≈ sum(exp.(lw .- lw[1])) rtol = 1e-12
+        # the shift is the largest log weight, so each weight is at most 1
+        @test totalweight(hs[f]) ≈ sum(exp.(lw .- maximum(lw))) rtol = 1e-12
+        @test mw isa MapWeights && mw.scale === :log && mw.nmaps == length(ms) && mw.shift == maximum(lw)
+        @test mw.log_total_weight ≈ logsumexp(lw) rtol = 1e-12
+        @test log_mean_weight(mw) ≈ logsumexp(lw) - log(length(ms)) rtol = 1e-12
         # the unweighted results are those of the same maps unweighted
         hu, _ = mapDataHistograms(WCT)
         @test mean(hs[f]) == mean(hu[f]) && nobs(hs[f]) == nobs(hu[f])
     end
 
-    @testset "adding a constant to every log weight changes nothing but the total weight" begin
-        hs, _ = mapDataHistograms(src)
+    @testset "adding a constant to every log weight changes only the log total weight, by it" begin
+        hs, _, mw = mapDataHistograms(src)
         for c in (1000.0, -1000.0)
-            hc, _ = mapDataHistograms(withScale(k -> logw(k) + c))
+            hc, _, mc = mapDataHistograms(withScale(k -> logw(k) + c))
             for ((_, _, a), (_, _, b)) in zip(everyHist(hs), everyHist(hc))
                 @test weightedMean(a) ≈ weightedMean(b) rtol = 1e-10
                 @test effectivesamplesize(a) ≈ effectivesamplesize(b) rtol = 1e-10
+                @test totalweight(a) ≈ totalweight(b) rtol = 1e-10
                 @test weightedHistogram(a).weights ≈ weightedHistogram(b).weights rtol = 1e-10
             end
+            @test mc.log_total_weight ≈ mw.log_total_weight + c rtol = 1e-12
         end
     end
 
-    @testset "a later log weight far above the first's: the run starts over with the largest" begin
-        jump(k) = k == 30 ? 5 * LOG_SHIFT_HEADROOM : k == 31 ? 5 * LOG_SHIFT_HEADROOM - 1 : logw(k)
-        path = withScale(jump)
+    @testset "log weights too large or small for exp, in any order: one pass" begin
+        for (name, lwk) in (("a far larger one late", k -> k == 30 ? 900.0 : k == 31 ? 899.0 : logw(k)),
+                            ("rising", k -> 40.0 * k),                  # every map a new largest
+                            ("spread", k -> 600.0 * sin(k)))            # exp overflows and underflows
+            path = withScale(lwk)
+            lb = [m.weight for m in allmaps(path)]
+            wb = exp.(lb .- maximum(lb))
+            hb, n, mb = mapDataHistograms(path)
+            @test n == length(ms)
+            @test weightedMean(hb[f]) ≈ sum(wb .* x) / sum(wb) rtol = 1e-10
+            @test totalweight(hb[f]) ≈ sum(wb) rtol = 1e-10
+            @test effectivesamplesize(hb[f]) ≈ sum(wb)^2 / sum(wb .^ 2) rtol = 1e-10
+            @test isfinite(weightedVariance(hb[f]))
+            @test mb.log_total_weight ≈ logsumexp(lb) rtol = 1e-12
+        end
+        # with a burn-in and a map limit, over the maps read
+        path = withScale(k -> k == 30 ? 900.0 : logw(k))
         lb = [m.weight for m in allmaps(path)]
-        wb = exp.(lb .- maximum(lb))
-        hb, n = mapDataHistograms(path)
-        @test n == length(ms)
-        @test weightedMean(hb[f]) ≈ sum(wb .* x) / sum(wb) rtol = 1e-12
-        @test totalweight(hb[f]) ≈ sum(wb) rtol = 1e-12                # shifted by the largest
-        @test effectivesamplesize(hb[f]) ≈ sum(wb)^2 / sum(wb .^ 2) rtol = 1e-12
-        @test isfinite(weightedVariance(hb[f]))
-        # with a burn-in and a map limit, the shift is the largest among the maps read
-        hp, n = mapDataHistograms(path; burn_in = 5, max_maps = 30)
+        hp, n, mp = mapDataHistograms(path; burn_in = 5, max_maps = 30)
         sel = 6:35
         ws = exp.(lb[sel] .- maximum(lb[sel]))
         @test n == 30
         @test weightedMean(hp[f]) ≈ sum(ws .* x[sel]) / sum(ws) rtol = 1e-12
+        @test mp.log_total_weight ≈ logsumexp(lb[sel]) rtol = 1e-12
+        @test mp.nmaps == 30
     end
 
     @testset "a log weight far below the others counts as weight 0, even on the first map" begin
@@ -117,9 +136,24 @@ end
         @test !occursin("Map weights", wreadtext(joinpath(d2, "about.md")))
     end
 
-    @testset "extract-map-data-histogram's about.md says the weights are log weights" begin
+    @testset "extract-map-data-histogram: about.md gives the log total weight, each JSON the shift" begin
         histogramFiles(src; compress = false, force = true)
-        @test occursin("**Map weights:** logarithmic", wreadtext(joinpath(stripAtlasExt(src), "about.md")))
+        about = wreadtext(joinpath(stripAtlasExt(src), "about.md"))
+        @test occursin("**Map weights:** logarithmic", about)
+        _, _, mw = mapDataHistograms(src)
+        @test occursin("**Log total weight:** $(mw.log_total_weight)", about)
+        @test !occursin("Z_target", about)                       # not an annealed importance sampling atlas
+        doc = JSON.parse(wreadtext(joinpath(stripAtlasExt(src), f * "-histogram.json")))
+        @test doc["log_weight_shift"] == maximum(lw)
+        @test doc["histograms"]["1"]["total_weight"] * exp(doc["log_weight_shift"]) ≈ sum(w) rtol = 1e-10
+        ais = withScale(logw; run = "annealed importance sampling CycleWalk")
+        histogramFiles(ais; compress = false)
+        @test occursin("estimates `log(Z_target/Z_base)`", wreadtext(joinpath(stripAtlasExt(ais), "about.md")))
+        # an ordinary atlas: no shift in the JSON
+        plain = withScale(k -> 1.0, nothing)
+        histogramFiles(plain; compress = false)
+        @test !haskey(JSON.parse(wreadtext(joinpath(stripAtlasExt(plain), f * "-histogram.json"))),
+                      "log_weight_shift")
     end
 
     @testset "summarize-map-data weighs by exp(log weight) and says so" begin
@@ -129,7 +163,14 @@ end
         out = capture_stdout(() -> show(stdout, MIME"text/plain"(), s))
         @test occursin("Map weights: logarithmic", out)
         @test occursin("weighted mean: $(weightedMean(hs[f]))", out)
-        @test summarizeMapData(WCT).weight_scale === :linear
+        @test s.log_total_weight ≈ logsumexp(lw) rtol = 1e-12
+        @test occursin("log total weight: $(s.log_total_weight)", out) && !occursin("Z_target", out)
+        ais = summarizeMapData(withScale(logw; run = "annealed importance sampling CycleWalk"))
+        @test ais.estimates_log_z
+        @test occursin("(estimates log(Z_target/Z_base))", sprint(show, MIME"text/plain"(), ais))
+        plain = summarizeMapData(WCT)
+        @test plain.weight_scale === :linear && plain.log_total_weight === nothing
+        @test !occursin("log total weight", sprint(show, MIME"text/plain"(), plain))
     end
 
     @testset "assignmentMatrix gives the recorded weights and their scale" begin

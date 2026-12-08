@@ -43,7 +43,7 @@ export mapDataHistograms, writeHistograms, summarizeMapData, assignmentMatrix, e
 # Process (CycleWalk writers)
 export addMapData, WriterSet, computeWriters, writerFields, listWriters
 # Public but not exported, for advanced use.
-public nodeIdString, atlasHeaderInfo, listWriterDetails, loadGraph
+public nodeIdString, atlasHeaderInfo, listWriterDetails, loadGraph, MapWeights
 
 function __init__()
     # Calling a CycleWalk function (`addMapData`, `WriterSet(...)`, ...) without CycleWalk says to load it.
