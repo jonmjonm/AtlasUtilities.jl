@@ -19,7 +19,7 @@
   scale, number of maps, shift and log total weight), which `writeHistograms` takes as `map_weights`.
   `assignmentMatrix` also returns `weightScale`; `MapDataSummary` has `weight_scale`, `log_total_weight` and
   `estimates_log_z` fields.
-- Needs StreamHistogram with `scaleWeights!`.
+- Requires StreamHistogram 0.2.2 (for `scaleWeights!`).
 - The `mapatlas add --list-writers` snapshot names CycleWalk 0.2.7.
 
 ## [0.4.0]
