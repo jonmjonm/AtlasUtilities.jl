@@ -22,10 +22,12 @@ const RTOL = 1e-12              # numbers in printed text
 const SUM_RTOL = 1e-9           # the sums of a file's floats
 
 # What may differ between two runs of the same code: the date of a run (`about.md`, the "added map data" entry),
-# the AtlasUtilities version in that entry, and a log message's source line. Colors are removed.
+# the AtlasUtilities version in that entry, the CycleWalk version `add --list-writers` names (a new release must
+# not fail the tests), and a log message's source line. Colors are removed.
 const MASKS = [r"(\*\*Extraction date:\*\* )\S+" => s"\1<date>",
                r"(\"date\": ?)\"\d{4}-\d\d-\d\dT[\d:.]+\"" => s"\1\"<date>\"",
                r"(\"version\": ?)\"\d+\.\d+\.\d+[^\"]*\"" => s"\1\"<version>\"",
+               r"\(CycleWalk \d+\.\d+\.\d+\)" => "(CycleWalk <version>)",
                r"(└ @ \S+) .*" => s"\1 <source>",
                r"\(\d+(?:\.\d+)? [kM]B\)" => "(<size>)",                     # a viewer page, which any edit of
                r"roughly \d+(?:\.\d+)? MB" => "roughly <size>",              # the page changes
