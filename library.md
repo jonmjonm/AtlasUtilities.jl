@@ -343,6 +343,38 @@ maps before it stay viewable and the page says why. The `ViewerServer` (public) 
 In a Julia session, Ctrl-C usually stops a blocking server but Julia does not guarantee which task receives it; with
 `block = false`, `close(server)` always works.
 
+### `mapSVG`
+
+```julia
+g = loadViewerGeometry("precincts.zip"; key = "county,prec_id")
+picture = mapSVG(g, map; width = 800)     # shows inline in a notebook
+write("map.svg", picture)
+```
+
+A picture of one map (an atlas `Map`, or its districting), colored as the viewer colors it. Keywords: `width`,
+`borders`, `county_lines`, `districts` (the plan's number of districts, which sets the colors above 20) and
+`title`. District numbers are used as stored.
+
+### `viewMaps`
+
+```julia
+viewMaps(maps, g; height = 600)                        # the viewer, in a notebook cell
+write("view.html", viewMaps(maps, g))
+writeAtlasViewer(maps, g, "view.html")                 # the same, returning a ViewerSummary
+```
+
+The viewer for a vector of `Map`s or districtings already in memory, with the district numbers matched from map to
+map (`align`, `population_file` and the other keywords as in `writeAtlasViewer`). In a notebook, click in the frame
+before using the keys.
+
+### `districtsByRow`
+
+```julia
+labels = districtsByRow(g, map)     # labels[r] belongs to g.outlines[r], named g.keys[r]; 0: not in the map
+```
+
+The district of every shape, for plotting with other tools or joining a map with the geometry's other columns.
+
 ### `loadViewerGeometry`, `ViewerGeometry`
 
 ```julia

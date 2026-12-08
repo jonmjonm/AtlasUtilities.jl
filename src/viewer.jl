@@ -200,7 +200,7 @@ function writeAtlasViewer(atlas::AbstractString, geometry::Union{AbstractString,
             function assemble()
                 config = (; mode = "embedded", total = shown, atlasMaps = total, first = first(select),
                           stride = step(select), rows = nrows(g), districts, bytesPerRow = bytesPerRow(districts),
-                          weights = string(scale), align = string(align))
+                          weights = string(scale), align = string(align), colors = districtColors(districts))
                 name = title === nothing ? basename(atlas) : String(title)
                 write(tmp, viewerPage(name, config, shapes, base64(read(mapsFile)), base64(read(metaFile))))
             end

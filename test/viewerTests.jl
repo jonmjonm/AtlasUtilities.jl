@@ -498,4 +498,79 @@ allRings(g) = [r for row in g.outlines for r in row]
             @test istaskdone(server.reader) && server.store.failure === nothing
         end
     end
+
+    @testset "district colors" begin
+        colors = AtlasUtilities.districtColors
+        @test colors(2) == AtlasUtilities.PALETTE[1:2] && length(colors(20)) == 20 == length(unique(colors(20)))
+        @test length(colors(120)) == 120 == length(unique(colors(120)))
+        @test all(c -> occursin(r"^#[0-9a-f]{6}$", c), colors(300))
+        @test AtlasUtilities.hslColor(0, 1.0, 0.5) == "#ff0000" && AtlasUtilities.hslColor(120, 1.0, 0.25) == "#008000"
+    end
+
+    # Rows 0-4 of the grid in district 1, the rest in district 2; and the same with the numbers swapped.
+    top = Districting(("($r,$c)",) => r < 5 ? 1 : 2 for r in 0:9 for c in 0:9)
+    swapped = Districting(k => 3 - v for (k, v) in top)
+
+    @testset "districtsByRow" begin
+        g = loadViewerGeometry(gridGraph; key = "node_name")
+        labels = districtsByRow(g, top)
+        @test length(labels) == 100 && sort(unique(labels)) == [1, 2]
+        @test all(labels[r] == top[(g.keys[r][1],)] for r in 1:100)
+        @test districtsByRow(g, Map("m", top, 1.0, Dict{String,Any}())) == labels
+        @test count(==(0), districtsByRow(g, Districting(("(0,0)",) => 1))) == 99
+        @test_throws ErrorException districtsByRow(g, Districting(("nowhere",) => 1))
+    end
+
+    @testset "mapSVG" begin
+        g = loadViewerGeometry(gridGraph; key = "node_name")
+        picture = mapSVG(g, top; width = 500, title = "a < b")
+        svg = picture.svg
+        @test (picture.units, picture.districts) == (100, 2)
+        @test sprint(show, MIME"image/svg+xml"(), picture) == svg && occursin("100 units", sprint(show, picture))
+        @test startswith(svg, "<svg xmlns=") && endswith(svg, "</svg>\n") && occursin("width=\"500\"", svg)
+        @test occursin("<title>a &lt; b</title>", svg)
+        @test count("fill=\"#4e79a7\"", svg) == 1 && count("fill=\"#f28e2b\"", svg) == 1
+        @test count("stroke-opacity=\"0.22\"", svg) == 1 && count("stroke-opacity=\"0.8\"", svg) == 1
+        plain = mapSVG(g, top; borders = false, county_lines = false).svg
+        @test !occursin("stroke-opacity", plain)
+        @test occursin("#e4e4e4", mapSVG(g, Districting(("(0,0)",) => 1)).svg)
+        @test mapSVG(g, top; districts = 40).districts == 40
+        @test_throws ErrorException mapSVG(g, top; districts = 1)
+        @test_throws ErrorException mapSVG(g, top; width = 0)
+        mktempdir() do dir
+            path = joinpath(dir, "map.svg")
+            write(path, picture)
+            @test read(path, String) == svg
+        end
+    end
+
+    @testset "the viewer for maps in memory" begin
+        mktempdir() do dir
+            maps = [Map("a", top, 2.0, Dict{String,Any}("per" => [1, 2])),
+                    Map("b", swapped, 1.0, Dict{String,Any}("per" => [3, 4]))]
+            out = joinpath(dir, "m.html")
+            r = writeAtlasViewer(maps, gridGraph, out; key = "node_name")
+            @test (r.maps, r.districts, r.rows) == (2, 2, 100) && r.bytes == filesize(out)
+            data = pageData(out)
+            @test data.config["total"] == 2 && data.config["colors"] == ["#4e79a7", "#f28e2b"]
+            @test data.maps[1:100] == data.maps[101:200]                  # aligned
+            @test [m["name"] for m in data.meta] == ["a", "b"] && data.meta[2]["data"]["per"] == [4, 3]
+
+            page = viewMaps([top, swapped], gridGraph; key = "node_name", align = :none, height = 321)
+            @test page.maps == 2 && occursin("2 maps", sprint(show, page))
+            file = joinpath(dir, "p.html")
+            write(file, page)
+            data = pageData(file)
+            @test data.maps[1:100] != data.maps[101:200]                  # numbers as stored
+            @test [m["name"] for m in data.meta] == ["map 1", "map 2"]
+            frame = sprint(show, MIME"text/html"(), page)
+            @test startswith(frame, "<iframe ") && endswith(frame, "></iframe>") && occursin("height:321px", frame)
+            source = match(r"srcdoc=\"([^\"]*)\"", frame)[1]
+            @test replace(source, "&quot;" => "\"", "&amp;" => "&") == page.html
+
+            @test_throws ErrorException viewMaps([], gridGraph; key = "node_name")
+            @test_throws ErrorException viewMaps([top], gridGraph)
+            @test_throws ErrorException viewMaps([top], gridGraph; key = "node_name", align = :x)
+        end
+    end
 end

@@ -16,6 +16,9 @@
   127.0.0.1 only and answers only requests carrying the random token in the printed address. Maps are kept in
   memory. The core library gains two standard-library dependencies, `Sockets` and `Random`.
 - The installed `mapatlas view` runs with 4 threads unless `JULIA_NUM_THREADS` is set (reinstall to get this).
+- For maps in memory: `mapSVG(geometry, map)`, a picture of one map; `viewMaps(maps, geometry)`, the viewer in a
+  notebook (`writeAtlasViewer` also takes a vector of maps); and `districtsByRow(geometry, map)`, the district of
+  every shape.
 
 ### Log map weights
 

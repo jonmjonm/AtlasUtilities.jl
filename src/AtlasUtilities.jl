@@ -38,6 +38,7 @@ include("pointgraph.jl")      # viewer geometry from a node-link graph with posi
 include("viewerdata.jl")      # viewer maps: one district number per geometry row
 include("viewer.jl")         # writeAtlasViewer: the static HTML map viewer
 include("serve.jl")          # serveAtlasViewer: the same page served live
+include("render.jl")         # districtsByRow, mapSVG, viewMaps: maps in memory; the district colors
 
 # Reading
 export atlasInfo, listMapData, listNodes, extractScripts, mapWeightScale, recordedLogZ
@@ -50,9 +51,9 @@ export mapDataHistograms, writeHistograms, summarizeMapData, assignmentMatrix, e
 # Process (CycleWalk writers)
 export addMapData, WriterSet, computeWriters, writerFields, listWriters
 # Map viewer
-export ViewerGeometry, loadViewerGeometry, writeAtlasViewer, serveAtlasViewer
+export ViewerGeometry, loadViewerGeometry, writeAtlasViewer, serveAtlasViewer, districtsByRow, mapSVG, viewMaps
 # Public but not exported, for advanced use.
-public nodeIdString, atlasHeaderInfo, listWriterDetails, loadGraph, MapWeights, ViewerSummary, ViewerServer
+public nodeIdString, atlasHeaderInfo, listWriterDetails, loadGraph, MapWeights, ViewerSummary, ViewerServer, MapSVG, ViewerPage
 
 function __init__()
     # Calling a CycleWalk function (`addMapData`, `WriterSet(...)`, ...) without CycleWalk says to load it.

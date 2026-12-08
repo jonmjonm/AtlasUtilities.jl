@@ -117,17 +117,10 @@ async function liveSource() {
 
 const WEIGHT = "\u0000weight";
 const WEIGHT_LABEL = config.weights === "log" ? "log weight" : "weight";
-const PALETTE = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#76b7b2", "#edc948", "#ff9da7", "#9c755f",
-  "#1f9e9e", "#a0cbe8", "#ffbe7d", "#8cd17d", "#6050c0", "#f080f0", "#d03080", "#507050", "#30e0c0", "#908030",
-  "#6090f0"];
 const UNKNOWN = "#e4e4e4";
 
-function colour(district) {
-  if (district === 0) return UNKNOWN;
-  if (config.districts <= PALETTE.length) return PALETTE[district - 1];
-  const hue = ((district - 1) * 137.508) % 360;
-  return `hsl(${hue.toFixed(1)}, 62%, ${district % 2 ? 48 : 68}%)`;
-}
+/** The colour of a district; the page is sent them, so that they match the pictures made in Julia. */
+const colour = (district) => (district === 0 ? UNKNOWN : config.colors[district - 1]);
 
 function addRing(path, ring) {
   path.moveTo(ring[0], ring[1]);
@@ -325,7 +318,9 @@ async function show(i) {
   if (state.note.startsWith("could not fetch")) state.note = "";
   state.map = map;
   $("scrub").value = index;
-  history.replaceState(null, "", `#map=${atlasNumber(index)}`);
+  try {
+    history.replaceState(null, "", `#map=${atlasNumber(index)}`);
+  } catch (error) { /* a page held in a frame of a notebook cannot change its address */ }
   drawHeader();
   drawInfo();
   if (canvas.width !== Math.round(canvas.clientWidth * devicePixelRatio)) resize();

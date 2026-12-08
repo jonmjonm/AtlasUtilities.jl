@@ -323,7 +323,7 @@ function serveAtlasViewer(atlas::AbstractString, geometry::Union{AbstractString,
 
         config = (; mode = "live", total = 0, atlasMaps = nothing, first = first(select), stride = step(select),
                   rows = nrows(g), districts, bytesPerRow = bytesPerRow(districts), weights = string(scale),
-                  align = string(align))
+                  align = string(align), colors = districtColors(districts))
         server.page = viewerPage(title === nothing ? basename(atlas) : String(title), config, shapes, "", "")
         server.acceptor = @async acceptLoop(server)
     catch
