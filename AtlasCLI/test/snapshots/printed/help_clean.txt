@@ -21,14 +21,16 @@ Options
                                                             notes,run_label).
 
   --keep <keys>                                             keys to leave exactly as they are, paths and all, comma-
-                                                            separated (e.g. user).
+                                                            separated (e.g. user). A key the header does not
+                                                            have is an error.
 
 
 
 Flags
 
   --keep-script                                             keep the script and the files it includes. Their text is not
-                                                            changed, so look it over before sharing.
+                                                            changed, so look it over before sharing. The list of
+                                                            includes that could not be followed is removed all the same.
 
   --keep-config                                             keep the TOML config. Its text is not changed, so look it
                                                             over before sharing.

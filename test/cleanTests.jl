@@ -113,15 +113,15 @@ end
         dst = joinpath(dir, "sc.jsonl")
         r = cleanAtlas(src, dst; keep_script = true)
         p = JSON.parse(cleanParts(dst)[1][3])
-        @test r.removed == ["user", "user_full_name", "toml_config"]
-        @test p["script"] == "println(\"/home/jdoe\")\n" && p["script_includes"]["lib/util.jl"] == "# util\n"
-        @test p["script_includes_unresolved"] == ["missing.jl"]                   # the directory still goes
+        @test r.removed == ["user", "user_full_name", "script_includes_unresolved", "toml_config"]
+        @test p["script"] == "println(\"/home/jdoe\")\n" && p["script_includes"]["util.jl"] == "# util\n"
+        @test !haskey(p, "script_includes_unresolved")                           # source lines: dropped
         r = cleanAtlas(src, dst; keep_config = true)
         p = JSON.parse(cleanParts(dst)[1][3])
         @test p["toml_config"] == "[plans]\n" && !haskey(p, "script") && !haskey(p, "script_includes")
         @test p["toml_config_file"] == "ct.toml"
         r = cleanAtlas(src, dst; keep_script = true, keep_config = true)
-        @test r.removed == ["user", "user_full_name"]
+        @test r.removed == ["user", "user_full_name", "script_includes_unresolved"]
         err = try cleanAtlas(src, dst; remove = ["script"], keep_script = true); nothing catch e; e end
         @test err isa ErrorException && occursin("keep_script = true", err.msg) && occursin("\"script\"", err.msg)
     end
@@ -163,5 +163,80 @@ end
         @test_throws AtlasFormatError cleanAtlas(bad, out)
         @test !isfile(out) && !isfile(tempPath(out))
         @test_throws ErrorException cleanAtlas(joinpath(dir, "missing.jsonl"), out)
+    end
+
+    # CycleWalk's formats (its src/io/writer.jl): the include names are paths relative to the script's directory,
+    # and what it could not follow is recorded as the whole source line.
+    @testset "keep_script: no directories from the include records" begin
+        p = JSON.Object{String,Any}()
+        p["script"] = "include(\"../../jdoe_lib/util.jl\")\n"
+        p["script_includes"] = JSON.Object{String,Any}("../../jdoe_lib/util.jl" => "# a\n", "lib/util.jl" => "# b\n")
+        p["script_includes_unresolved"] = ["include(\"/home/jdoe/missing.jl\")"]
+        p["script_includes_skipped"] = ["../../jdoe_big/data.jl"]
+        line, removed, _, _ = cleanParams(JSON.json(p); keep_script = true)
+        q = JSON.parse(line)
+        @test collect(keys(q["script_includes"])) == ["util.jl", "util.jl_2"]
+        @test collect(values(q["script_includes"])) == ["# a\n", "# b\n"]
+        @test q["script_includes_skipped"] == ["data.jl"]
+        @test !haskey(q, "script_includes_unresolved") && removed == ["script_includes_unresolved"]
+        @test q["script"] == p["script"]                                           # the source text is not changed
+    end
+
+    @testset "a path that ends in a user name" begin
+        @test fileName("/work/jdoe") == "[user]" && fileName("/Users/jdoe/") == "[user]"
+        @test fileName("/hpc/home/jdoe") == "[user]" && fileName("C:\\Users\\jdoe") == "[user]"
+        @test fileName("~jdoe/") == "[user]"
+        line, = cleanParams("{\"user\": \"jdoe\", \"out\": \"/scratch/jdoe\", \"/work/jdoe\": 1}")
+        @test JSON.parse(line) == Dict("out" => "[user]", "[user]" => 1)
+    end
+
+    @testset "~name/ and file: paths" begin
+        @test isAbsolutePath("~jdoe/data/ct.json") && isAbsolutePath("file:///Users/jdoe/ct.json")
+        @test isAbsolutePath("FILE:/Users/jdoe/ct.json") && !isAbsolutePath("~5/day")
+        line, = cleanParams("{\"a\": \"~jdoe/data/ct.json\", \"b\": \"file:///Users/jdoe/ct.json\"}")
+        @test JSON.parse(line) == Dict("a" => "ct.json", "b" => "ct.json")
+    end
+
+    @testset "a shortened key never overwrites another entry" begin
+        line, = cleanParams("{\"/a/ct.json\": 1, \"ct.json\": 2}")
+        @test JSON.parse(line) == Dict("ct.json_2" => 1, "ct.json" => 2)
+        line, = cleanParams("{\"n\": {\"/a/k\": 1, \"k\": 2}}")
+        @test JSON.parse(line) == Dict("n" => Dict("k_2" => 1, "k" => 2))
+        line, = cleanParams("{\"/a/script_name\": 1, \"script_name\": \"/b/run.jl\"}")
+        @test JSON.parse(line) == Dict("script_name_2" => 1, "script_name" => "run.jl")
+    end
+
+    @testset "free text that starts with a path keeps its words" begin
+        note = "/Users/jdoe/ct.json was used, population tolerance 2/100"
+        line, = cleanParams(JSON.json(Dict("notes" => note)))
+        @test JSON.parse(line)["notes"] == "ct.json was used, population tolerance 2/100"
+        p = joinpath(dir, "prose.jsonl")
+        personalAtlas(p, Dict{String,Any}("districts" => 2); description = note)
+        cleanAtlas(p, p)
+        @test JSON.parse(cleanParts(p)[1][2])["description"] == "ct.json was used, population tolerance 2/100"
+        # elsewhere a path with spaces is still one path
+        line, = cleanParams(JSON.json(Dict("graph" => "/home/jdoe/My Data/ct.json")))
+        @test JSON.parse(line)["graph"] == "ct.json"
+    end
+
+    @testset "a keep key the header lacks is an error, and nothing is written" begin
+        inplace = joinpath(dir, "typo.jsonl.gz")
+        cp(src, inplace)
+        before = read(inplace)
+        err = try cleanAtlas(inplace, inplace; keep = ["scirpt"]); nothing catch e; e end
+        @test err isa ErrorException && occursin("keep = ", err.msg) && occursin("\"scirpt\"", err.msg)
+        @test read(inplace) == before && !isfile(tempPath(inplace))
+    end
+
+    @testset "damaged compressed input: the error names the file" begin
+        good = read(src)
+        out = joinpath(dir, "damaged.clean.jsonl")
+        for (name, bytes) in (("header", [good[1:10]; fill(0xff, 40)]), ("truncated", good[1:(end - 12)]))
+            bad = joinpath(dir, "damaged_$name.jsonl.gz")
+            write(bad, bytes)
+            err = try cleanAtlas(bad, out); nothing catch e; e end
+            @test err isa AtlasFormatError && occursin(bad, err.msg)
+            @test !isfile(out) && !isfile(tempPath(out))
+        end
     end
 end

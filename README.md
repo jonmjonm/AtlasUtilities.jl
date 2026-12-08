@@ -187,12 +187,15 @@ the atlas parameters:
   `script_includes_unresolved` and `script_includes_skipped`) and `toml_config`;
 - directories: `script_name` and `toml_config_file` are kept as bare file names, and every other value that
   is an absolute path, at any depth (such as the `graph` of each `added map data` entry), is cut to its file
-  name, as is the header's `description` if it is one;
+  name, as is the header's `description` if it is one. A path that ends in a user's name (`/work/me`) becomes
+  `[user]`. In `notes` and the description only the words that are paths are cut, so a sentence stays a sentence;
 - the keys named by `--remove` (comma-separated).
 
 `--keep-script` keeps the script and the files it includes, and `--keep-config` keeps the TOML config. Their text
 is not changed, so look it over before sharing; the recorded directories of those files are still cut to file
-names. `--keep` names any other keys to leave exactly as they are, paths and all. The run parameters,
+names, and `script_includes_unresolved`, which holds source lines, is still removed. `--keep` names any other keys
+to leave exactly as they are, paths and all; naming a key the header does not have is an error, and nothing is
+written. The run parameters,
 dates, free text such as `notes`, and the maps are kept; the maps are copied byte for byte, so the copy has the
 input's format version (convert it with `mapatlas convert`). Only whole values are recognised as paths, so look
 over the free text with `mapatlas info` before sharing. The command prints what it took out; a `--remove` key the

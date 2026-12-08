@@ -38,5 +38,9 @@
         err = try atlas_cmd("clean", meta, joinpath(dir, "x.jsonl"), "--remove", "user", "--keep", "user"); nothing
               catch e; e end
         @test err isa ErrorException && err.msg == "mapatlas clean: --remove and --keep both name \"user\"."
+        err = try atlas_cmd("clean", meta, joinpath(dir, "x.jsonl"), "--keep", "scirpt", "--quiet"); nothing
+              catch e; e end
+        @test err isa ErrorException && err.msg == "mapatlas clean: --keep names \"scirpt\", which the atlas " *
+                                                   "parameters do not have; nothing was written."
     end
 end
