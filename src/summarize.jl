@@ -179,15 +179,18 @@ end
 """
     MapDataSummary
 
-What [`summarizeMapData`](@ref) returns: `nmaps`, the number of maps considered, and `fields`, each field's
-[`FieldSummary`](@ref) (a `Vector{FieldSummary}`, one per index, for a vector field). Displayed (at the REPL, or
+What [`summarizeMapData`](@ref) returns: `nmaps`, the number of maps considered, `fields`, each field's
+[`FieldSummary`](@ref) (a `Vector{FieldSummary}`, one per index, for a vector field), and `weight_scale`, how the
+atlas records its map weights (`:linear` or `:log`; see [`mapWeightScale`](@ref)). Displayed (at the REPL, or
 `show(io, MIME"text/plain"(), s)`) it gives the text `mapatlas summarize-map-data` prints; `print` and string
 interpolation give one line, `MapDataSummary(<n> maps, <k> fields)`.
 """
 struct MapDataSummary
     nmaps::Int
     fields::Dict{String,Union{FieldSummary,Vector{FieldSummary}}}
+    weight_scale::Symbol
 end
+MapDataSummary(nmaps, fields) = MapDataSummary(nmaps, fields, :linear)
 
 Base.show(io::IO, s::MapDataSummary) =
     print(io, "MapDataSummary(", s.nmaps, s.nmaps == 1 ? " map, " : " maps, ", length(s.fields),
@@ -195,6 +198,8 @@ Base.show(io::IO, s::MapDataSummary) =
 
 function Base.show(io::IO, ::MIME"text/plain", s::MapDataSummary)
     println(io, "Maps considered: ", s.nmaps)
+    s.weight_scale === :log &&
+        println(io, "Map weights: logarithmic (each map weighs exp of its recorded weight; total weight is relative)")
     for field in sort(collect(keys(s.fields)))
         entry = s.fields[field]
         println(io)
@@ -215,21 +220,26 @@ function Base.show(io::IO, ::MIME"text/plain", s::MapDataSummary)
 end
 
 """
-    summarizeMapData(atlas; max_maps = 0, cores = Threads.nthreads(), progress = false) -> MapDataSummary
+    summarizeMapData(atlas; max_maps = 0, cores = Threads.nthreads(), progress = false, log_weights = false)
+        -> MapDataSummary
 
 For every map-data field of the atlas at `atlas`: `mean`, `std`, and `[min, 25% quartile, median, 75% quartile,
 max]`, each computed from a `StreamingHistogram` (one per index for a vector field, with each map's vector
 sorted ascending first -- see `mapDataHistograms`). When the maps' weights vary, the weighted mean, std and
 quartiles (each map counting its weight) and the effective sample size too (see `fieldSummaryLines`).
 `max_maps` (0 = unlimited, the default) considers only the atlas's first `max_maps` maps. `progress` shows a
-progress bar. Display the result (`show(io, MIME"text/plain"(), s)`) for the text `mapatlas summarize-map-data` prints.
+progress bar. An atlas of log weights (its `"map weights"` parameter is `"logarithmic"`, or `log_weights = true`)
+is weighted by `exp` of them, as in `mapDataHistograms`. Display the result (`show(io, MIME"text/plain"(), s)`) for the text `mapatlas summarize-map-data` prints.
 """
 function summarizeMapData(atlas::AbstractString; max_maps::Int = 0, cores::Int = Threads.nthreads(),
-                          progress::Bool = false)
+                          progress::Bool = false, log_weights::Bool = false)
     max_maps < 0 && error("summarizeMapData: max_maps = $max_maps must be ≥ 0.")
+    scale = openAtlas(String(atlas)) do a
+        mapWeightScale(a; log_weights, caller = "summarizeMapData")
+    end
     hists, nMaps = mapDataHistograms(atlas; max_maps = max_maps, sort_values = true, cores = cores,
-                                     progress = progress)
+                                     progress = progress, log_weights = log_weights)
     fields = Dict{String,Union{FieldSummary,Vector{FieldSummary}}}(
         field => (h isa StreamingHistogram ? FieldSummary(h) : FieldSummary.(h)) for (field, h) in hists)
-    return MapDataSummary(nMaps, fields)
+    return MapDataSummary(nMaps, fields, scale)
 end

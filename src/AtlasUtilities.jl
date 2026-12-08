@@ -26,13 +26,14 @@ include("info.jl")
 include("nodes.jl")
 include("relabel.jl")
 include("writers.jl")       # CycleWalk writers: declared here, defined in ext/AtlasUtilitiesCycleWalkExt
+include("weights.jl")
 include("extract.jl")
 include("extractHistogram.jl")
 include("summarize.jl")
 include("assignments.jl")
 
 # Reading
-export atlasInfo, listMapData, listNodes, extractScripts
+export atlasInfo, listMapData, listNodes, extractScripts, mapWeightScale
 # Relabeling
 export findRelabeling, relabelMap, relabelAtlas, confusionMatrix, permutationFromConfusion, hammingDistance,
        Hierarchy, loadHierarchy, loadPopulation

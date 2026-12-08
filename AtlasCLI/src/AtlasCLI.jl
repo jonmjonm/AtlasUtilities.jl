@@ -242,7 +242,7 @@ Add CycleWalk pushable writer function(s) (e.g. `get_log_spanning_trees`) to eve
 end
 
 """
-Write each map-data field of atlas Atlas1 to its own CSV (one row per map: the map name, the field value, then the map weight in a last `map_weight` column) in a directory named after the atlas, plus an `about.md` describing the atlas (its `mapatlas info` header, minus the embedded script, with the source atlas name and extraction date); `--add` also computes CycleWalk writer functions to extract, using the same graph inputs as `mapatlas add`.
+Write each map-data field of atlas Atlas1 to its own CSV (one row per map: the map name, the field value, then the map weight in a last `map_weight` column, or `log_map_weight` when the atlas records log weights) in a directory named after the atlas, plus an `about.md` describing the atlas (its `mapatlas info` header, minus the embedded script, with the source atlas name and extraction date); `--add` also computes CycleWalk writer functions to extract, using the same graph inputs as `mapatlas add`.
 
 # Args
 
@@ -272,6 +272,8 @@ Write each map-data field of atlas Atlas1 to its own CSV (one row per map: the m
 - `--no-compression`: write plain `.csv` instead of gzip-compressed `.csv.gz`.
 - `--force`: overwrite an output file that already exists (otherwise it is skipped).
 - `--quiet`: suppress the progress bar.
+- `--log-weights`: read the map weights as natural-log weights, for an atlas written before atlases said so
+  (one whose maps carry log importance weights but whose header lacks `"map weights": "logarithmic"`).
 - `--keep-partial`: if the command fails partway, keep what it wrote, as FIELD.incomplete.csv.gz, for debugging
   (otherwise nothing is left; an existing output is never replaced by an incomplete one).
 """
@@ -283,14 +285,14 @@ Write each map-data field of atlas Atlas1 to its own CSV (one row per map: the m
                                 edge_perimeter_col::String = "",
                                 node_data::String = "", vote_cols::String = "",
                                 max_maps::Int = 0,
-                                quiet::Bool = false, keep_partial::Bool = false)
+                                quiet::Bool = false, keep_partial::Bool = false, log_weights::Bool = false)
     cli("extract-map-data") do
         max_maps < 0 && error("mapatlas extract-map-data: --max-maps must be ≥ 0, got $max_maps.")
         ws = isempty(add) ? nothing :
              cliWriterSet(add; config, graph, pop_col, node_col, area_col, border_col, edge_perimeter_col,
                           node_data, vote_cols)
         r = extractMapData(atlas1; writers = ws, compress = !no_compression, force = force, max_maps = max_maps,
-                           progress = !quiet, keep_partial = keep_partial)
+                           progress = !quiet, keep_partial = keep_partial, log_weights = log_weights)
         if isempty(r.written)
             println("mapatlas extract-map-data: $atlas1 has no maps; nothing written.")
             return
@@ -352,6 +354,8 @@ Like `extract-map-data`, but instead of writing per-map CSV rows, accumulate the
 - `--no-compression`: write plain `.csv` instead of gzip-compressed `.csv.gz`.
 - `--force`: overwrite an output file that already exists (otherwise it is skipped).
 - `--quiet`: suppress the progress bar.
+- `--log-weights`: read the map weights as natural-log weights, for an atlas written before atlases said so
+  (one whose maps carry log importance weights but whose header lacks `"map weights": "logarithmic"`).
 """
 @cast function extract_map_data_histogram(atlas1::String; burn_in::Int = 0,
                                           max_maps::Int = 0,
@@ -366,7 +370,7 @@ Like `extract-map-data`, but instead of writing per-map CSV rows, accumulate the
                                           moment_powers::String = "1,2,4,8",
                                           integer::String = "false",
                                           no_compression::Bool = false, force::Bool = false,
-                                          quiet::Bool = false)
+                                          quiet::Bool = false, log_weights::Bool = false)
     cli("extract-map-data-histogram") do
         max_maps < 0 && error("mapatlas extract-map-data-histogram: --max-maps must be ≥ 0, got $max_maps.")
         parsedBinRange = isempty(bin_range) ? nothing : Tuple(parse.(Float64, split(bin_range, ",")))
@@ -388,9 +392,9 @@ Like `extract-map-data`, but instead of writing per-map CSV rows, accumulate the
         hists, _ = mapDataHistograms(atlas1; writers = ws, burn_in = burn_in, max_maps = max_maps,
                                      sort_values = !no_sort, progress = !quiet, integer = parsedInteger,
                                      bin_range = parsedBinRange, bin_num = bin_num, bins = parsedBins,
-                                     moment_powers = parsedPowers)
+                                     moment_powers = parsedPowers, log_weights = log_weights)
         r = writeHistograms(outdir, hists; atlas = atlas1, burn_in = burn_in, max_maps = max_maps,
-                            compress = !no_compression, force = force)
+                            compress = !no_compression, force = force, log_weights = log_weights)
         isempty(r.skipped) || @info "extract-map-data-histogram: skipping existing file(s) " *
             "(use --force to overwrite): " * join(r.skipped, ", ")
         quiet || println("Wrote ", length(r.written) - 1, " file(s) + about.md to ", outdir, "/")
@@ -398,7 +402,7 @@ Like `extract-map-data`, but instead of writing per-map CSV rows, accumulate the
 end
 
 """
-Print, for every map-data field of atlas Atlas1, its mean, standard deviation, and [min, 25% quartile, median, 75% quartile, max], each computed from a StreamHistogram built over the field values (one histogram per index for a vector field, each map vector sorted ascending first, so histogram j holds the j-th order statistic across maps). When the map weights vary, the weighted mean, standard deviation and quartiles (each map counting its weight) follow, with the effective sample size. Warns when too much of a field data set fell outside its histogram learned range (the tail quantile estimates lean on a single coarse interpolation across that whole bucket), or when a quartile estimate disagrees with the ASH density estimate for that field by more than a couple of percentage points (the within-bin-uniform interpolation may not fit the shape of that field).
+Print, for every map-data field of atlas Atlas1, its mean, standard deviation, and [min, 25% quartile, median, 75% quartile, max], each computed from a StreamHistogram built over the field values (one histogram per index for a vector field, each map vector sorted ascending first, so histogram j holds the j-th order statistic across maps). When the map weights vary, the weighted mean, standard deviation and quartiles (each map counting its weight) follow, with the effective sample size; an atlas of log weights is weighted by their exponentials. Warns when too much of a field data set fell outside its histogram learned range (the tail quantile estimates lean on a single coarse interpolation across that whole bucket), or when a quartile estimate disagrees with the ASH density estimate for that field by more than a couple of percentage points (the within-bin-uniform interpolation may not fit the shape of that field).
 
 # Args
 
@@ -412,11 +416,15 @@ Print, for every map-data field of atlas Atlas1, its mean, standard deviation, a
 # Flags
 
 - `--quiet`: suppress the progress bar.
+- `--log-weights`: read the map weights as natural-log weights, for an atlas written before atlases said so
+  (one whose maps carry log importance weights but whose header lacks `"map weights": "logarithmic"`).
 """
-@cast function summarize_map_data(atlas1::String; max_maps::Int = 0, quiet::Bool = false)
+@cast function summarize_map_data(atlas1::String; max_maps::Int = 0, quiet::Bool = false,
+                                  log_weights::Bool = false)
     cli("summarize-map-data") do
         max_maps < 0 && error("mapatlas summarize-map-data: --max-maps must be ≥ 0, got $max_maps.")
-        show(stdout, MIME"text/plain"(), summarizeMapData(atlas1; max_maps = max_maps, progress = !quiet))
+        show(stdout, MIME"text/plain"(), summarizeMapData(atlas1; max_maps = max_maps, progress = !quiet,
+                                                                 log_weights = log_weights))
     end
 end
 

@@ -27,13 +27,15 @@
 struct NodeSetChanged <: Exception end
 
 """
-    assignmentMatrix(Atlas1; graph = nothing, progress = false, cores = Threads.nthreads())
-        -> (names, weights, units, unitNames, districts)
+    assignmentMatrix(Atlas1; graph = nothing, progress = false, cores = Threads.nthreads(), log_weights = false)
+        -> (names, weights, units, unitNames, districts, weightScale)
 
 Every map's district assignment in atlas `Atlas1`, as data: `districts[i, j]` is the district number of unit `j`
 in map `i` (a `Matrix{Int}`, maps x units), `names[i]` and `weights[i]` the map's name and weight, `units[j]` the
 unit's node key (as in a `Districting`) and `unitNames[j]` its name as `mapatlas extract-assignments` writes it (the
-key's components joined by `:`).
+key's components joined by `:`). `weights` are as the atlas records them; `weightScale` says how: `:linear`, or
+`:log` for natural-log weights (the atlas's `"map weights"` parameter is `"logarithmic"`, or `log_weights = true`;
+see [`mapWeightScale`](@ref)).
 
 The units are those of `mapatlas extract-assignments`: the finest units of the dual graph `graph` if given (read
 with the atlas's "levels in graph" parameter); else the first map's nodes when every map has the same ones; else,
@@ -46,7 +48,10 @@ The matrix holds `8 * maps * units` bytes (e.g. 800 MB for 100,000 maps of 1,000
 progress bar. An atlas with no maps gives empty results.
 """
 function assignmentMatrix(Atlas1::AbstractString; graph::Union{AbstractString,Nothing} = nothing,
-                          progress::Bool = false, cores::Int = Threads.nthreads())
+                          progress::Bool = false, cores::Int = Threads.nthreads(), log_weights::Bool = false)
+    scale = openAtlas(String(Atlas1)) do a
+        mapWeightScale(a; log_weights, caller = "assignmentMatrix")
+    end
     names, weights, rows = String[], Float64[], Vector{Int}[]
     result = eachAssignmentRow(String(Atlas1); caller = "assignmentMatrix", graph = graph, progress = progress,
                                cores = cores,
@@ -59,7 +64,7 @@ function assignmentMatrix(Atlas1::AbstractString; graph::Union{AbstractString,No
         districts[i, :] = row
     end
     return (names = names, weights = weights, units = units, unitNames = nodeIdString.(units),
-            districts = districts)
+            districts = districts, weightScale = scale)
 end
 
 """

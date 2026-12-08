@@ -383,7 +383,9 @@ cycleWalk_ct_slice/
 Each map is one row. The first column is the map name, then the field's value — a
 scalar is a single column, a vector is one column per entry — and last the map's
 weight, under a header row
-(`name,get_isoperimetric_scores_1,get_isoperimetric_scores_2,…,map_weight`).
+(`name,get_isoperimetric_scores_1,get_isoperimetric_scores_2,…,map_weight`). For an
+atlas of [log weights](#log-map-weights) the last column is `log_map_weight` and
+holds the log weights as recorded.
 
 `about.md` describes the extraction: the source atlas name, the extraction date, and
 the atlas's header information — everything [`mapatlas info`](#mapatlas-info) prints except
@@ -440,6 +442,26 @@ sample is worth), `underflow_weight`/`overflow_weight`, `weighted_mean`,
 `weighted_std`, ..., `weighted_relerr_moments` and `ash_weight`. When the weights
 vary, `summarize-map-data` adds the weighted mean, std and quartiles with the
 effective sample size. A negative or non-finite weight is an error naming the map.
+
+#### Log map weights
+
+An importance-sampled run records each map's *log* weight: CycleWalk's annealed
+importance sampling and annealed SMC do, and mark their atlases with the atlas
+parameter `"map weights": "logarithmic"` (shown by `mapatlas info`). Each weight is
+then the natural log of an importance weight known only up to a constant shared by
+every map of the run, so a negative log weight is normal and a log weight of 0 is a
+weight of 1. For such an atlas:
+
+- `extract-map-data-histogram` and `summarize-map-data` weigh each map by
+  `exp(logw − shift)`, one `shift` for every map (the first map's log weight, or the
+  largest when a later one is far above it). The weighted statistics and the
+  effective sample size do not depend on the shift; `total_weight` and `weight_sum`
+  do, so read them only relative to each other. `summarize-map-data` prints
+  `Map weights: logarithmic`, and `about.md` says how the weights were used.
+- `extract-map-data` writes the log weights unchanged, in a `log_map_weight` column.
+
+An atlas without the parameter has ordinary weights. For a log-weighted atlas written
+before the parameter existed, pass `--log-weights` to any of these three commands.
 
 ### `mapatlas extract-assignments`
 

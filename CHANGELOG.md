@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Log map weights
+
+- An atlas whose parameter `"map weights"` is `"logarithmic"` records each map's natural-log weight (CycleWalk's
+  annealed importance sampling and annealed SMC). `mapatlas extract-map-data-histogram` and
+  `summarize-map-data` now weigh each map by the exponential of its log weight, after subtracting one shift
+  shared by every map; before, a negative log weight was an error and the others were used as if linear.
+  `summarize-map-data` prints `Map weights: logarithmic`, and `about.md` says how the weights were used.
+- `extract-map-data` names the weight column `log_map_weight` for such an atlas (the values are unchanged).
+- `--log-weights` (`log_weights = true` in the library) reads an atlas written before the parameter existed as
+  log-weighted.
+- New exported function `mapWeightScale(atlas)`; `assignmentMatrix` also returns `weightScale`, and
+  `MapDataSummary` has a `weight_scale` field.
+- The `mapatlas add --list-writers` snapshot names CycleWalk 0.2.7.
+
 ## [0.4.0]
 
 **Breaking.** AtlasUtilities is now a library, and the command is a separate package, AtlasCLI (in `AtlasCLI/`), first released as 0.1.0.

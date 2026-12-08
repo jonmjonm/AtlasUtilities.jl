@@ -62,5 +62,10 @@ Flags
                                                             left; an existing output is never replaced by an incomplete
                                                             one).
 
+  --log-weights                                             read the map weights as natural-log weights, for an atlas
+                                                            written before atlases said so (one whose maps carry log
+                                                            importance weights but whose header lacks "map
+                                                            weights": "logarithmic").
+
   -h, --help                                                Print this help message.
 [exit 0]

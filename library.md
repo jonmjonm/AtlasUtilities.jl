@@ -44,7 +44,7 @@ another keeps its format version. To convert between versions use AtlasIO's `con
 
 | Group | Exported | Public, not exported |
 |-------|----------|----------------------|
-| [Reading](#reading) | `atlasInfo`, `listMapData`, `listNodes`, `extractScripts` | `atlasHeaderInfo`, `nodeIdString` |
+| [Reading](#reading) | `atlasInfo`, `listMapData`, `listNodes`, `extractScripts`, `mapWeightScale` | `atlasHeaderInfo`, `nodeIdString` |
 | [Relabeling](#relabeling) | `relabelAtlas`, `findRelabeling`, `relabelMap`, `confusionMatrix`, `permutationFromConfusion`, `hammingDistance`, `Hierarchy`, `loadHierarchy`, `loadPopulation` | |
 | [Analysis](#analysis) | `summarizeMapData`, `mapDataHistograms`, `writeHistograms`, `extractMapData`, `extractAssignments`, `assignmentMatrix` | |
 | [Writers](#writers) (need CycleWalk) | `addMapData`, `WriterSet`, `computeWriters`, `writerFields`, `listWriters` | `listWriterDetails`, `loadGraph` |
@@ -101,6 +101,23 @@ Writes the sources embedded in the header (the run script, its includes and the 
 the basename the run recorded, never to the recorded path. `written` and `skipped` are paths; `entries` lists
 each handled entry as `entry => path` in order, with `entry` one of `"script"`, `"toml_config"` or
 `"script_includes[<name>]"`.
+
+### `mapWeightScale`
+
+```julia
+mapWeightScale(atlas; log_weights = false) -> Symbol      # an atlas already open
+```
+
+How the atlas records its map weights: `:log` when its `"map weights"` parameter is `"logarithmic"` (CycleWalk's
+annealed importance sampling and annealed SMC atlases: each weight is the natural log of an importance weight,
+known up to a constant shared by every map), `:linear` when it is `"linear"` or absent. `log_weights = true` reads
+an atlas without the parameter as `:log`, for one written before the parameter existed; it is an error with an
+atlas that says `"linear"`, as is any other value of the parameter. The analysis functions below take the same
+`log_weights` keyword.
+
+```julia
+openAtlas(a -> mapWeightScale(a), "ais.jsonl.gz")       # :log
+```
 
 ## Relabeling
 
@@ -169,7 +186,7 @@ a population attribute keyed the same way, for the `pop` keyword above.
 ### `summarizeMapData`
 
 ```julia
-summarizeMapData(atlasPath; max_maps = 0, cores, progress = false) -> MapDataSummary
+summarizeMapData(atlasPath; max_maps = 0, cores, progress = false, log_weights = false) -> MapDataSummary
 ```
 
 For every map-data field, the mean, standard deviation and min, quartiles and max (one entry per index for a
@@ -177,7 +194,8 @@ vector field, each map's vector sorted first), with weighted versions when the m
 result (at the REPL, or with `show(io, MIME"text/plain"(), s)`) gives the text of `mapatlas summarize-map-data`;
 `print(s)` gives one line. Both types, `MapDataSummary` and `FieldSummary`, are exported. As data: `s.nmaps`, and `s.fields[name]`, a summary with
 `nobs`, `min`, `max`, `unweighted` (`mean`, `std`, `quartiles`, ...), `weighted` (or `nothing`),
-`effective_sample_size` and `total_weight`, or a vector of them for a vector field.
+`effective_sample_size` and `total_weight`, or a vector of them for a vector field; and `s.weight_scale`,
+`:linear` or `:log` (see [`mapWeightScale`](#mapweightscale)).
 
 ```julia
 s = summarizeMapData("atlas.jsonl.gz")
@@ -190,7 +208,7 @@ s.fields["get_log_spanning_forests"].unweighted.mean
 ```julia
 mapDataHistograms(atlasPath; writers = nothing, burn_in = 0, max_maps = 0, sort_values = true,
                   cores, progress = false, integer = false, bin_range = nothing, bin_num = 50,
-                  bins = nothing, moment_powers = [1, 2, 4, 8])
+                  bins = nothing, moment_powers = [1, 2, 4, 8], log_weights = false)
     -> (Dict{String,Union{StreamingHistogram,Vector{StreamingHistogram}}}, nmaps)
 ```
 
@@ -200,6 +218,9 @@ one per index for a vector field. With `sort_values` (the default) each map's ve
 histogram `j` holds the `j`-th smallest value of each map, comparable across maps even when district labels are
 not. `writers` (a [`WriterSet`](#writers)) also computes writer fields. Every value is added with its map's
 weight, so each histogram answers unweighted and weighted questions; a negative or non-finite weight is an error.
+For an atlas of log weights (see [`mapWeightScale`](#mapweightscale)) each map counts `exp(logw - shift)`, one
+`shift` for all maps: the weighted statistics and `effectivesamplesize` are those of `exp(logw)`, and
+`totalweight` is relative to the shift.
 
 ```julia
 using AtlasUtilities, StreamHistogram
@@ -212,24 +233,26 @@ weightedMean(h[1]), effectivesamplesize(h[1])
 ### `writeHistograms`
 
 ```julia
-writeHistograms(outdir, hists; atlas = nothing, burn_in = 0, max_maps = 0, compress = true, force = false)
+writeHistograms(outdir, hists; atlas = nothing, burn_in = 0, max_maps = 0, compress = true, force = false,
+                log_weights = false)
     -> (written, skipped)
 ```
 
 Writes each field's histograms to `<field>-histogram.csv[.gz]` (the exact bins) and
 `<field>-histogram.json[.gz]` (the statistics), and with `atlas` given an `about.md` (listed first in
 `written`). A nonzero `max_maps` adds `-partial` to the file names; pass the `burn_in` and `max_maps` the
-histograms were built with.
+histograms were built with (and `log_weights`, for `about.md` to say the weights were log weights).
 
 ### `extractMapData`
 
 ```julia
 extractMapData(atlasPath, outdir = <atlas path without its extension>; writers = nothing, compress = true,
-               force = false, max_maps = 0, cores, progress = false, keep_partial = false)
+               force = false, max_maps = 0, cores, progress = false, keep_partial = false, log_weights = false)
     -> (outdir, written, skipped, nmaps)
 ```
 
-One CSV per data field (a row per map: name, values, `map_weight`) and an `about.md`, which is first in
+One CSV per data field (a row per map: name, values, `map_weight`, or `log_map_weight` for an atlas of log
+weights) and an `about.md`, which is first in
 `written`. `writers` computes more fields; a field whose file is kept is not computed. A nonzero `max_maps` adds
 `-partial` to the file names. An atlas with no maps writes nothing.
 
@@ -244,15 +267,17 @@ extractMapData("run.jsonl.gz"; writers = ws)
 ```julia
 extractAssignments(atlasPath, outpath = <default>; graph = nothing, compress = true, force = false,
                    cores, progress = false, keep_partial = false) -> (path, nmaps, units, scale) or nothing
-assignmentMatrix(atlasPath; graph = nothing, cores, progress = false)
-    -> (names, weights, units, unitNames, districts)
+assignmentMatrix(atlasPath; graph = nothing, cores, progress = false, log_weights = false)
+    -> (names, weights, units, unitNames, districts, weightScale)
 ```
 
 The district of every unit in every map: written as one wide CSV (`<atlas>-assignments.csv[.gz]`), or returned
 as a `maps × units` matrix. With `graph`, the units are the dual graph's finest ones; otherwise the maps' nodes,
 or for a multiscale atlas the finest regions seen in it. `extractAssignments` returns `nothing` if the file
 exists and `force` is not set, and `nmaps = 0` for an atlas with no maps; `scale` describes the columns when they
-are not simply the maps' nodes. The matrix holds 8 bytes per map per unit.
+are not simply the maps' nodes. The matrix holds 8 bytes per map per unit. `weights` are as recorded;
+`weightScale` is `:log` when they are log weights (exponentiate them, after subtracting their maximum, before
+using them as weights).
 
 ```julia
 A = assignmentMatrix("atlas.jsonl.gz"; graph = "NC_pct21.json")
