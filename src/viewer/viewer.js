@@ -52,9 +52,9 @@ async function embeddedSource() {
 
 const WEIGHT = "\u0000weight";
 const WEIGHT_LABEL = config.weights === "log" ? "log weight" : "weight";
-const PALETTE = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#76b7b2", "#edc948", "#ff9da7",
-  "#9c755f", "#1f9e9e", "#a0cbe8", "#ffbe7d", "#8cd17d", "#ff9d9a", "#d4a6c8", "#86bcb6", "#f1ce63", "#fabfd2",
-  "#d7b5a6", "#6b6ecf"];
+const PALETTE = ["#4e79a7", "#f28e2b", "#59a14f", "#e15759", "#b07aa1", "#76b7b2", "#edc948", "#ff9da7", "#9c755f",
+  "#1f9e9e", "#a0cbe8", "#ffbe7d", "#8cd17d", "#6050c0", "#f080f0", "#d03080", "#507050", "#30e0c0", "#908030",
+  "#6090f0"];
 const UNKNOWN = "#e4e4e4";
 
 function colour(district) {
