@@ -9,7 +9,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a pull request's older run is dropped. A cancelled run on main shows as a failure on the badge and commit.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   JULIA_NUM_THREADS: 2   # exercise the threaded map processing (the test jobs set their own, below)
