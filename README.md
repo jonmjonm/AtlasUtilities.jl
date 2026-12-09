@@ -326,12 +326,13 @@ Because a CycleWalk atlas stores only districtings (not the graph), the **dual
 graph the atlas was sampled on must be supplied** so each map's partition can be
 rebuilt. Give it either as a CycleWalk TOML config (its `[plans]` table provides
 the graph path and column names) or with explicit column flags — or a mix, where
-a flag overrides / fills in the TOML:
+a flag overrides / fills in the TOML. From a clone, with the Connecticut example
+(it already has this field, hence `--overwrite`):
 
 ```bash
-mapatlas add get_isoperimetric_scores Atlas1.jsonl.gz Atlas2.jsonl.gz \
-  --graph NC_pct21.json --pop-col POP20 --node-col NAME \
-  --area-col area --border-col border_length --edge-perimeter-col length
+mapatlas add get_isoperimetric_scores examples/cycleWalk_ct_slice.jsonl.gz out.jsonl.gz \
+  --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME \
+  --area-col area --border-col border_length --edge-perimeter-col length --overwrite
 ```
 
 The graph columns are: `--pop-col` (population), `--node-col` (the node id column
@@ -356,18 +357,19 @@ that read them (or downstream analysis of the extracted CSVs) can see them —
 for example, carrying the county each node belongs to:
 
 ```bash
-mapatlas add get_isoperimetric_scores Atlas1.jsonl.gz Atlas2.jsonl.gz \
-  --graph NC_pct21.json --pop-col POP20 --node-col NAME \
+mapatlas add get_isoperimetric_scores examples/cycleWalk_ct_slice.jsonl.gz out.jsonl.gz \
+  --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME \
   --area-col area --border-col border_length --edge-perimeter-col length \
-  --node-data COUNTY
+  --node-data COUNTY --overwrite
 ```
 
 By default it is an error for a requested field to already exist on a map; pass
 `--overwrite` to recompute it instead, e.g. after fixing a bug in a writer:
 
 ```bash
-mapatlas add get_isoperimetric_scores Atlas1.jsonl.gz Atlas2.jsonl.gz \
-  --graph NC_pct21.json --pop-col POP20 --node-col NAME --overwrite
+mapatlas add get_isoperimetric_scores examples/cycleWalk_ct_slice.jsonl.gz out.jsonl.gz \
+  --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME \
+  --area-col area --border-col border_length --edge-perimeter-col length --overwrite
 ```
 
 The output atlas's header records an
@@ -384,13 +386,13 @@ the first party wins) are parameterized by a pair of vote columns, supplied with
 pairs separated by `;`:
 
 ```bash
-mapatlas add get_partisan_margins run.jsonl.gz out.jsonl.gz \
-  --graph NC_pct21.json --pop-col TOTPOP --node-col NAME \
-  --vote-cols "G20_PR_D,G20_PR_R;G16_PR_D,G16_PR_R"
+mapatlas add get_partisan_margins examples/cycleWalk_ct_slice.jsonl.gz out.jsonl.gz \
+  --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME \
+  --vote-cols "G20PREDEM,G20PREREP"
 ```
 
-Each pair adds its own field `get_partisan_margins_<votes1>_<votes2>` (here two
-fields, one per election); the vote columns are kept on the graph automatically. The
+Each pair adds its own field `get_partisan_margins_<votes1>_<votes2>` (one per
+election); the vote columns are kept on the graph automatically. The
 same `--add get_partisan_margins --vote-cols …` works for `mapatlas extract-map-data`,
 writing one CSV per expanded field.
 
@@ -435,10 +437,9 @@ same graph inputs as [`mapatlas add`](#mapatlas-add):
 
 ```bash
 mapatlas extract-map-data run.jsonl.gz --add get_log_spanning_trees --config param.toml
-mapatlas extract-map-data run.jsonl.gz \
-  --add "get_log_spanning_trees,get_isoperimetric_scores" \
-  --graph NC_pct21.json --pop-col POP20 --node-col NAME \
-  --area-col area --border-col border_length --edge-perimeter-col length
+mapatlas extract-map-data examples/cycleWalk_ct_slice.jsonl.gz \
+  --add "get_partisan_seats" --vote-cols "G20PREDEM,G20PREREP" \
+  --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME
 ```
 
 Without `--add`, no graph is needed — it simply streams the maps and dumps their

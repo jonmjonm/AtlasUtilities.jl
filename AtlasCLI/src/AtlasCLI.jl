@@ -57,6 +57,7 @@ using Comonicon
 using CycleWalk        # switches on AtlasUtilities' CycleWalk extension, for `add` and `--add`
 using Shapefile        # switches on AtlasUtilities' Shapefile extension, for `view`
 import JSON
+using Scratch: Scratch # deps/build.jl records the command's environment with it, so Pkg.gc keeps it
 
 include("parsers.jl")
 include("cli.jl")

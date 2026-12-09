@@ -9,7 +9,8 @@
 #      library). It prefers the Julia that ran this build, and falls back to `julia` on the PATH if that one has been
 #      removed (e.g. by juliaup), so a Julia update does not break the command. `mapatlas view` starts it with
 #      4 threads when JULIA_NUM_THREADS is not set.
-#   3. Shell completions in ~/.julia/completions (Comonicon).
+#   3. A record that the environment is in use, so that Pkg.gc keeps it, and shell completions in
+#      ~/.julia/completions (Comonicon).
 #
 # No system image is built: precompiled package images make startup fast enough, and install takes minutes less.
 #
@@ -114,19 +115,23 @@ write(BIN, """
 chmod(BIN, 0o755)
 println("Installed $BIN (environment $ENV_DIR)")
 
-# 3. Shell completions, made in the command's environment.
+# 3. In the command's environment: say that it is in use, and make the shell completions.
+#
+# Pkg.gc (which `pkg> up` and `rm` also run now and then) deletes every scratch space not recorded as in use, and
+# the packages no recorded manifest names. Without these two records it deletes the command's environment.
+# Scratch records the space; Pkg.instantiate records the manifest, at its final path.
 shell = basename(get(ENV, "SHELL", ""))
-if shell in ("zsh", "bash")
-    completions = """
-        using AtlasCLI
-        const Comonicon = Base.require(AtlasCLI, :Comonicon)
-        options = Comonicon.Configs.read_options(AtlasCLI)
-        Comonicon.Builder.install_completion(AtlasCLI, options, $(repr(shell)))
-        """
-    # Comonicon is a dependency of AtlasCLI, not of this environment, so it is loaded through AtlasCLI.
-    run(addenv(`$(Base.julia_cmd()) --startup-file=no --project=$ENV_DIR -e $completions`,
-               "JULIA_LOAD_PATH" => "@:@stdlib"))
-end
+finish = """
+    import Pkg
+    Pkg.instantiate()
+    using AtlasCLI
+    AtlasCLI.Scratch.get_scratch!(AtlasCLI, "env")
+    if $(repr(shell)) in ("zsh", "bash")
+        options = AtlasCLI.Comonicon.Configs.read_options(AtlasCLI)
+        AtlasCLI.Comonicon.Builder.install_completion(AtlasCLI, options, $(repr(shell)))
+    end
+    """
+run(addenv(`$(Base.julia_cmd()) --startup-file=no --project=$ENV_DIR -e $finish`, "JULIA_LOAD_PATH" => "@:@stdlib"))
 
 # Comonicon's docstring-to-completion-text conversion hardcodes `color = true`
 # (see Comonicon.jl `md_to_string`), so the generated zsh completion script embeds
