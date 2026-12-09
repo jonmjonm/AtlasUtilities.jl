@@ -1,0 +1,9 @@
+# Opens a pull request when a dependency of either package has a release that its [compat] does not allow.
+version: 2
+updates:
+  - package-ecosystem: "julia"
+    directories:
+      - "/"
+      - "/AtlasCLI"
+    schedule:
+      interval: "weekly"
