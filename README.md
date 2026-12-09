@@ -59,9 +59,7 @@ and gives the command its own Julia environment
 (`~/.julia/scratchspaces/633115ed-…/env`), with both packages developed into it and
 precompiled, plus shell completions (zsh or bash) in `~/.julia/completions`.
 
-**With Julia 1.13 or later**, straight from GitHub (on 1.11 and 1.12 the build step
-cannot load the CycleWalk extension this way; install from a clone instead). Add
-**both** packages in one call:
+**Straight from GitHub**, add **both** packages in one call:
 AtlasCLI finds the library next to it in the repository, which an installed copy of
 AtlasCLI alone cannot do. `@mapatlas` is a named environment that holds them, kept out
 of your default one; Julia runs the build step on install:
@@ -77,7 +75,7 @@ To update later:
 julia --project=@mapatlas -e 'import Pkg; Pkg.update(); Pkg.build("AtlasCLI")'
 ```
 
-**From a clone** (any supported Julia, and for working on the packages):
+**From a clone** (also for working on the packages):
 
 ```bash
 git clone https://github.com/jonmjonm/AtlasUtilities.jl

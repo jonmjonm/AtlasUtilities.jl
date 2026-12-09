@@ -12,15 +12,37 @@
 #   3. Shell completions in ~/.julia/completions (Comonicon).
 #
 # No system image is built: precompiled package images make startup fast enough, and install takes minutes less.
-using AtlasCLI
-using AtlasUtilities
+#
+# This script loads neither package. On Julia 1.11 the sandbox Pkg builds in applies AtlasCLI's [sources] even to
+# an install from a registry or a URL, so it records AtlasUtilities at a path that does not exist, and loading either
+# package fails ("failed to find source of parent package"). It only finds their directories, and the step that
+# needs the code runs in the finished environment.
 using Pkg
-using Comonicon: Comonicon
 
 const UUID_DIR = joinpath(first(DEPOT_PATH), "scratchspaces", "633115ed-ca31-433d-9d30-b211c9b74b65")
 const ENV_DIR = joinpath(UUID_DIR, "env")
-const LIB_DIR = pkgdir(AtlasUtilities)
-const CLI_DIR = pkgdir(AtlasCLI)
+const CLI_DIR = dirname(@__DIR__)
+
+"The directory of the AtlasUtilities that AtlasCLI is being built against."
+function libraryDir()
+    id = Base.identify_package("AtlasUtilities")
+    if id !== nothing
+        source = Base.locate_package(id)
+        source !== nothing && isfile(source) && return dirname(dirname(source))
+        # The recorded path does not exist (see above): find the installed copy by its tree hash.
+        manifest = Pkg.TOML.parsefile(joinpath(dirname(Base.active_project()), "Manifest.toml"))
+        hash = get(only(manifest["deps"]["AtlasUtilities"]), "git-tree-sha1", nothing)
+        if hash !== nothing
+            slug = Base.version_slug(id.uuid, Base.SHA1(hash))
+            for depot in DEPOT_PATH
+                dir = joinpath(depot, "packages", "AtlasUtilities", slug)
+                isdir(dir) && return dir
+            end
+        end
+    end
+    error("mapatlas: AtlasUtilities not found; run `julia --project=AtlasCLI -e 'using Pkg; Pkg.instantiate()'` first.")
+end
+const LIB_DIR = libraryDir()
 const BIN = joinpath(first(DEPOT_PATH), "bin", "mapatlas")
 
 # 1. The environment, built in a separate Julia process so it never touches the project running this script.
@@ -92,11 +114,18 @@ write(BIN, """
 chmod(BIN, 0o755)
 println("Installed $BIN (environment $ENV_DIR)")
 
-# 3. Shell completions.
+# 3. Shell completions, made in the command's environment.
 shell = basename(get(ENV, "SHELL", ""))
 if shell in ("zsh", "bash")
-    options = Comonicon.Configs.read_options(AtlasCLI)
-    Comonicon.Builder.install_completion(AtlasCLI, options, shell)
+    completions = """
+        using AtlasCLI
+        const Comonicon = Base.require(AtlasCLI, :Comonicon)
+        options = Comonicon.Configs.read_options(AtlasCLI)
+        Comonicon.Builder.install_completion(AtlasCLI, options, $(repr(shell)))
+        """
+    # Comonicon is a dependency of AtlasCLI, not of this environment, so it is loaded through AtlasCLI.
+    run(addenv(`$(Base.julia_cmd()) --startup-file=no --project=$ENV_DIR -e $completions`,
+               "JULIA_LOAD_PATH" => "@:@stdlib"))
 end
 
 # Comonicon's docstring-to-completion-text conversion hardcodes `color = true`

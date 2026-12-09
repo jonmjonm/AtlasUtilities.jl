@@ -1,0 +1,32 @@
+# Tags a release (and makes the GitHub release) once its version is in the General registry. One step for each
+# package: AtlasUtilities is tagged v1.2.3, AtlasCLI is tagged AtlasCLI-v1.2.3.
+#
+# GitHub does not let this token tag a commit that changes a file in .github/workflows, so do not edit workflows in
+# a commit that gets registered.
+name: TagBot
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+
+# This repository gives workflows a read-only token unless they ask for more.
+permissions:
+  contents: write
+  issues: write
+  pull-requests: read
+
+jobs:
+  TagBot:
+    if: github.event_name == 'workflow_dispatch' || github.actor == 'JuliaTagBot'
+    runs-on: ubuntu-latest
+    steps:
+      - name: AtlasUtilities
+        uses: JuliaRegistries/TagBot@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: AtlasCLI
+        uses: JuliaRegistries/TagBot@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          subdir: AtlasCLI
