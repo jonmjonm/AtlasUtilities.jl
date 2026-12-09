@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
+The first release in the Julia General registry: AtlasUtilities 0.5.0, with the `mapatlas` command as AtlasCLI 0.1.0.
+
+### Installing
+
+- Installing AtlasCLI from a registry or with `Pkg.add` from GitHub now works on Julia 1.11, where its build step
+  failed.
+- AtlasCLI has its own copy of the license.
+
 ### Cleaning an atlas for sharing
 
 - New `mapatlas clean` (library: `cleanAtlas`): a copy of an atlas without the personal information in its header.
