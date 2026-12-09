@@ -11,6 +11,8 @@ The first release in the Julia General registry: AtlasUtilities 0.5.0, with the 
 - Installing AtlasCLI from a registry or with `Pkg.add` from GitHub now works on Julia 1.11, where its build step
   failed.
 - AtlasCLI has its own copy of the license.
+- The installed `mapatlas` survives `Pkg.gc`, which deleted its environment and left a command that could not
+  start. If yours is in that state, run the build step again.
 
 ### Cleaning an atlas for sharing
 
