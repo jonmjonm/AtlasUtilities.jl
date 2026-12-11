@@ -104,7 +104,7 @@ function computeWriters end
     listWriters() -> Vector{String}
 
 The writer names `WriterSet` (and `addMapData`) accept, sorted: every CycleWalk `get_*` writer that runs on a
-partition (see [`cycleWalkWriterNames`](@ref)), and the partisan writers `get_partisan_margins` and
+partition (see `cycleWalkWriterNames`), and the partisan writers `get_partisan_margins` and
 `get_partisan_seats`, which need `vote_cols`.
 
 Needs CycleWalk (`using CycleWalk`), which provides it through the AtlasUtilitiesCycleWalkExt extension.

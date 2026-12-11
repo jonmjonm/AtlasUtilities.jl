@@ -13,7 +13,7 @@ function besidePath(path::AbstractString, tag::AbstractString)
     return path[1:(end - length(m.match))] * "." * tag * m.match
 end
 
-"The temporary name `path` is written under (`out.tmp.jsonl.gz`); see [`writeReplacing`](@ref)."
+"The temporary name `path` is written under (`out.tmp.jsonl.gz`); see `writeReplacing`."
 tempPath(path::AbstractString) = besidePath(path, "tmp")
 
 "Where `keep_partial = true` keeps what a failed run wrote to `path` (`out.incomplete.jsonl.gz`)."

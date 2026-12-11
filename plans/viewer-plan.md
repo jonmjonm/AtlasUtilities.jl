@@ -310,7 +310,7 @@ AtlasCLI/src/            mapatlas view (A1 options; --serve on the second branch
   the extension) and load it only inside the `view` command if it is noticeable.
 - **Exports.** `writeAtlasViewer`, `serveAtlasViewer`, `ViewerGeometry`, `loadViewerGeometry`.
 - **Docs.** `library.md` section, README command entry, CHANGELOG entry. The refactor plan's "MakieExt: GUI
-  viewer" line and the `mapatlas-gui` tool become unnecessary for viewing; update `docs/refactor-plan.md` to point
+  viewer" line and the `mapatlas-gui` tool become unnecessary for viewing; update `plans/refactor-plan.md` to point
   here.
 - **The `atlas-view` branch.** Its point-graph code is the starting point for `src/pointgraph.jl`; after that the
   branch can be deleted (a user decision).

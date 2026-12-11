@@ -1,0 +1,10 @@
+[deps]
+AtlasUtilities = "020ba7bf-05d8-4817-8da0-aeeb372d76a1"
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+
+[sources]
+AtlasUtilities = {path = ".."}
+
+[compat]
+Documenter = "1"
+julia = "1.11"
