@@ -10,15 +10,13 @@ using AtlasUtilities: findCountyColumn, noSuchColumn, jsonKeyString
 using Shapefile
 
 """Run `f` on the `.shp` file of `path`: `path` itself, or the one inside the `.zip` `path`, unzipped (with the
-`unzip` program) to a temporary directory that is removed afterwards."""
+`unzip` of unzip_jll) to a temporary directory that is removed afterwards."""
 function withShp(f, path::AbstractString)
     endswith(lowercase(path), ".shp") && return f(String(path))
     endswith(lowercase(path), ".zip") ||
         error("loadViewerGeometry: \"$path\" is not a .json graph, a .shp file or a .zip holding one.")
-    Sys.which("unzip") === nothing &&
-        error("loadViewerGeometry: reading a zipped shapefile needs the `unzip` program; unzip it and give the .shp.")
     mktempdir() do dir
-        run(`unzip -o -q $path -d $dir`)
+        run(`$(AtlasUtilities.unzipProgram()) -o -q $path -d $dir`)
         found = [joinpath(root, file) for (root, _, files) in walkdir(dir) for file in files
                  if endswith(lowercase(file), ".shp") && !startswith(file, "._")]
         length(found) == 1 ||

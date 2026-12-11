@@ -44,7 +44,7 @@ Installs a single `mapatlas` command with thirteen subcommands:
     [--max-maps <n>] [--serve] [--port <n>] [--open]` — show the maps one at a time in a web page, stepped
     with the keyboard: write a self-contained file, or with `--serve` serve it while the atlas is read.
   * `mapatlas movie <atlas> --geo <file> --key <columns> [-o <out.mp4|out.gif>] [--range <a:b>] [--every <k>]
-    [--fps <n>] [--show <field>] [--no-caption]` — make a movie of the maps, one map per frame (needs ffmpeg).
+    [--fps <n>] [--show <field>] [--no-caption]` — make a movie of the maps, one map per frame (ffmpeg comes with the package).
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for details.
 """
@@ -582,7 +582,7 @@ Write a web page that shows the maps of atlas Atlas1 one at a time, stepped with
 end
 
 """
-Make a movie of the maps of atlas Atlas1, one map per frame, colored as `mapatlas view` colors them. It needs the program ffmpeg on the PATH.
+Make a movie of the maps of atlas Atlas1, one map per frame, colored as `mapatlas view` colors them. Its ffmpeg comes with the package.
 
 # Args
 

@@ -1,6 +1,7 @@
 # The movie. Most of it is tested with a stand-in for ffmpeg that keeps the raw frames, so that the pixels can be
-# looked at, and so that these run where ffmpeg is not installed.
+# looked at. The real movies use the ffmpeg and ffprobe of FFMPEG_jll, which are always there.
 using AtlasUtilities, AtlasIO, Test
+import FFMPEG_jll
 using Shapefile
 using AtlasUtilities: Raster, paint!, drawText!, GLYPHS, RGB8, rgb, districtColors, SAMPLES
 
@@ -138,19 +139,28 @@ using AtlasUtilities: Raster, paint!, drawText!, GLYPHS, RGB8, rgb, districtColo
         end
     end
 
-    if Sys.which("ffmpeg") === nothing || Sys.which("ffprobe") === nothing
-        @info "ffmpeg is not installed: the tests that make real movies are skipped"
-    else
-        @testset "real movies" begin
-            mktempdir() do dir
-                atlas = gridAtlas(joinpath(dir, "g.jsonl"), 6)
-                for name in ("g.mp4", "g.gif")
-                    r = writeAtlasMovie(atlas, g, joinpath(dir, name); width = 300, fps = 4, field = "score")
-                    info = readchomp(`ffprobe -v error -count_frames -select_streams v:0 -show_entries
-                                      stream=width,height,nb_read_frames -of csv=p=0 $(r.path)`)
-                    @test info == "$(r.width),$(r.height),6"
-                end
+    @testset "real movies" begin
+        mktempdir() do dir
+            atlas = gridAtlas(joinpath(dir, "g.jsonl"), 6)
+            for name in ("g.mp4", "g.gif")
+                r = writeAtlasMovie(atlas, g, joinpath(dir, name); width = 300, fps = 4, field = "score")
+                info = readchomp(`$(FFMPEG_jll.ffprobe()) -v error -count_frames -select_streams v:0
+                                  -show_entries stream=width,height,nb_read_frames -of csv=p=0 $(r.path)`)
+                @test info == "$(r.width),$(r.height),6"
             end
         end
+    end
+
+    @testset "which ffmpeg" begin
+        @test AtlasUtilities.ffmpegProgram().exec == FFMPEG_jll.ffmpeg().exec          # the default: the JLL's
+        @test isfile(only(AtlasUtilities.ffmpegProgram().exec))
+        mktempdir() do dir
+            own = joinpath(dir, "my_ffmpeg")
+            write(own, "")
+            chmod(own, 0o755)
+            Sys.iswindows() || @test AtlasUtilities.ffmpegProgram(own).exec == [own]   # a path of your own
+        end
+        err = try AtlasUtilities.ffmpegProgram("no-such-program") catch e; e end
+        @test err isa ErrorException && occursin("\"no-such-program\" was not found", err.msg)
     end
 end

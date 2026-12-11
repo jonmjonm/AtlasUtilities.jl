@@ -57,8 +57,8 @@ mapatlas movie run.jsonl.gz --geo precincts.zip --key county,prec_id --range 1:5
 mapatlas movie run.jsonl.gz --geo precincts.zip --key county,prec_id --every 20 --show get_log_spanning_forests
 ```
 
-It needs the program [ffmpeg](https://ffmpeg.org) on the `PATH` (with MacPorts, `port install ffmpeg`); no Julia
-package is involved. `--geo`, `--key`, `--range`, `--every`, `--align` and the other geometry and matching options
+The [ffmpeg](https://ffmpeg.org) it runs comes with the package (FFMPEG_jll), so nothing needs installing.
+`--geo`, `--key`, `--range`, `--every`, `--align` and the other geometry and matching options
 are those of `mapatlas view`, and the colors are the same. `--fps` sets the maps a second (default 8), `--width`
 the size (default 1600 pixels, 800 for a GIF). Above each map is its number, with the value of a data field if
 `--show` names one; `--no-caption` leaves it off. At most 3,000 maps are shown unless `--max-frames` says otherwise.

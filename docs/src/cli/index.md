@@ -16,7 +16,7 @@
 | `mapatlas summarize-map-data <Atlas1> [--max-maps n]` | Print each map-data field's mean, std and quartiles, and their weighted versions when the map weights vary. |
 | `mapatlas extract-assignments <Atlas1> [--graph <graph.json>] [--no-compression] [--force] [--quiet]` | Write a single wide CSV (`name`, then one column per node) with each map's per-node district number; multiscale atlases are written per finest unit (the graph's with `--graph`). |
 | `mapatlas view <atlas> --geo <file> --key <columns> [--serve]` | show the maps one at a time in a web page, stepped with the keyboard: written to a file, or served while the atlas is read |
-| `mapatlas movie <atlas> --geo <file> --key <columns> [-o <out.mp4>]` | make a movie of the maps, one map per frame (needs ffmpeg) |
+| `mapatlas movie <atlas> --geo <file> --key <columns> [-o <out.mp4>]` | make a movie of the maps, one map per frame |
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for full option details.
 

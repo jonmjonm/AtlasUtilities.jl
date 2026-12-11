@@ -6,6 +6,7 @@ authors = ["Jonathan Mattingly <jonathan.mattingly@gmail.com>"]
 [deps]
 AtlasIO = "d44f5655-1c95-40b4-8e53-9bdb5084f5d6"
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
+FFMPEG_jll = "b22a6f82-2f65-5046-a5b2-351ab43fb4e5"
 Hungarian = "e91730f6-4275-51fb-a7a0-7064cfbd3b39"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
@@ -14,6 +15,7 @@ Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Sockets = "6462fe0b-24de-5631-8697-dd941f90decc"
 StreamHistogram = "0a470d28-1c1c-4ee3-bac4-41d402736bfc"
 TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+unzip_jll = "88f77b66-78eb-5ed0-bc16-ebba0796830d"
 
 [weakdeps]
 CycleWalk = "ac9cec89-1413-42d8-a7d6-c246d938c565"
@@ -30,6 +32,7 @@ Base64 = "1.11"
 CycleWalk = "0.2.5"
 Dates = "1.11"
 Downloads = "1.6"
+FFMPEG_jll = "6, 7, 8, 9"
 Hungarian = "0.7"
 JSON = "1.6"
 LinearAlgebra = "1.11"
@@ -41,6 +44,7 @@ StreamHistogram = "0.2.2"
 TOML = "1"
 Test = "1.11"
 julia = "1.11"
+unzip_jll = "6"
 
 [extras]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"

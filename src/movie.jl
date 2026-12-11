@@ -241,10 +241,11 @@ end
     writeAtlasMovie(atlas, geometry, out; key = nothing, every = 1, range = nothing, max_frames = 3000, fps = 8,
                     width = nothing, align = :previous, caption = true, field = nothing, borders = true,
                     county_column = nothing, key_join = "_", population_file = nothing, population_attr = nothing,
-                    cores = Threads.nthreads(), progress = false, ffmpeg = "ffmpeg") -> MovieSummary
+                    cores = Threads.nthreads(), progress = false, ffmpeg = nothing) -> MovieSummary
 
 Write a movie of the maps of the atlas `atlas`, one map per frame, to `out`: an `.mp4` or a `.gif`. It needs the
-program ffmpeg, found on the `PATH` (or given as `ffmpeg`).
+program ffmpeg: the one that comes with the package (from FFMPEG_jll), so nothing needs installing. To use your
+own build instead, give its name or path as `ffmpeg` (a bare name is looked up on the `PATH`).
 
 `geometry`, `key`, `county_column`, `key_join`, `every`, `range`, `align`, `population_file` and `population_attr`
 are as in [`writeAtlasViewer`](@ref), and the colors are those of the viewer. At most `max_frames` maps are shown
@@ -258,12 +259,10 @@ function writeAtlasMovie(atlas::AbstractString, geometry::Union{AbstractString,V
                          borders::Bool = true, county_column = nothing, key_join::AbstractString = "_",
                          population_file::OptString = nothing, population_attr::OptString = nothing,
                          cores::Int = Threads.nthreads(), progress::Bool = false,
-                         ffmpeg::AbstractString = "ffmpeg")
+                         ffmpeg::Union{Nothing,AbstractString} = nothing)
     caller = "writeAtlasMovie"
     lowercase(splitext(out)[2]) in (".mp4", ".gif") || error("$caller: the output $out must end in .mp4 or .gif.")
-    program = Sys.which(ffmpeg)
-    program === nothing && error("$caller: ffmpeg is needed to make a movie, and \"$ffmpeg\" was not found. " *
-                                 "Install it (with MacPorts, `port install ffmpeg`) and see that it is on the PATH.")
+    program = ffmpegProgram(ffmpeg; caller)
     fps > 0 || error("$caller: fps = $fps must be > 0.")
     w = width === nothing ? (endswith(lowercase(out), ".gif") ? 800 : 1600) : Int(width)
     200 <= w <= 4096 || error("$caller: width = $w must be between 200 and 4096.")

@@ -415,10 +415,11 @@ The district of every shape, for plotting with other tools or joining a map with
 r = writeAtlasMovie("run.jsonl.gz", g, "run.mp4"; range = 1:500, fps = 8, field = "get_log_spanning_forests")
 ```
 
-A movie of the atlas's maps, one per frame, `.mp4` or `.gif`; it needs the program ffmpeg. Keywords: `key`,
+A movie of the atlas's maps, one per frame, `.mp4` or `.gif`, made with the ffmpeg of FFMPEG_jll. Keywords: `key`,
 `every`, `range`, `max_frames` (3,000; 0 for no limit), `fps`, `width` (1600, or 800 for a GIF), `align`,
 `caption`, `field` (a data field to show in the caption), `borders`, `county_column`, `key_join`,
-`population_file`/`population_attr`, `cores`, `progress` and `ffmpeg` (the program to run). Returns a
+`population_file`/`population_attr`, `cores`, `progress` and `ffmpeg` (a name or path of your own ffmpeg to use instead of the bundled one; a bare name is
+looked up on the `PATH`). Returns a
 `MovieSummary` (public).
 
 ### `loadViewerGeometry`, `ViewerGeometry`
