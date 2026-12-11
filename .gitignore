@@ -7,3 +7,4 @@ Manifest.toml
 # Duke GitLab remote only).
 Data/*.jsonl.gz
 Data/northCarolinaPrecinct2021.zip
+docs/build/

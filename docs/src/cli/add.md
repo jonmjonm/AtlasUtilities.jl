@@ -1,0 +1,107 @@
+# Adding map data
+
+## `mapatlas add`
+
+Add one or more CycleWalk **pushable writer functions** to every map in an atlas.
+These are the same functions you would hand to `push_writer!` during a CycleWalk
+run — for example `get_log_spanning_trees`, `get_log_spanning_forests`, or
+`get_isoperimetric_scores`. Each is evaluated on every map and its result is
+stored in the map's data under the function's name, exactly as CycleWalk does
+when it writes out the data:
+
+```bash
+mapatlas add get_log_spanning_trees Atlas1.jsonl.gz Atlas2.jsonl.gz --config param.toml
+```
+
+Not sure which writer names are available? `--list-writers` prints every usable
+CycleWalk writer function (and exits — `functions`/`Atlas1`/`Atlas2` aren't required with
+this flag). "Usable" is checked, not assumed: each candidate is smoke-tested against
+a real reconstructed partition, so a writer that merely has a matching method
+signature but errors when actually called (e.g. an internal bug referencing an
+undefined name) is left off the list:
+
+```bash
+mapatlas add --list-writers
+```
+
+Pass a single name, a comma-separated list, or a bracketed list to add several in
+one pass:
+
+```bash
+mapatlas add "get_log_spanning_trees,get_isoperimetric_scores" Atlas1.jsonl.gz Atlas2.jsonl.gz --config param.toml
+```
+
+Because a CycleWalk atlas stores only districtings (not the graph), the **dual
+graph the atlas was sampled on must be supplied** so each map's partition can be
+rebuilt. Give it either as a CycleWalk TOML config (its `[plans]` table provides
+the graph path and column names) or with explicit column flags — or a mix, where
+a flag overrides / fills in the TOML. From a clone, with the Connecticut example
+(it already has this field, hence `--overwrite`):
+
+```bash
+mapatlas add get_isoperimetric_scores examples/cycleWalk_ct_slice.jsonl.gz out.jsonl.gz \
+  --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME \
+  --area-col area --border-col border_length --edge-perimeter-col length --overwrite
+```
+
+The graph columns are: `--pop-col` (population), `--node-col` (the node id column
+that districting keys use), `--area-col`, `--border-col` (node border length),
+`--edge-perimeter-col` (shared-edge perimeter), and `--node-data` (a
+comma-separated list of extra node attributes to keep). From a `--config`, these
+come from the `[plans]` keys `pop_col`, `geo_units`, `area_col`,
+`node_border_col`, `edge_perimeter_col`, and `node_data`, with the graph path
+built from `map_directory` + `map_file`.
+
+A flag overrides / fills in the same key from `--config`, so you can start from a
+run's TOML and swap in just the piece that's different — e.g. reuse `param.toml`'s
+graph and columns but point at a different population column:
+
+```bash
+mapatlas add get_isoperimetric_scores Atlas1.jsonl.gz Atlas2.jsonl.gz \
+  --config param.toml --pop-col TOTPOP
+```
+
+`--node-data` keeps extra node attributes on the reconstructed graph so writers
+that read them (or downstream analysis of the extracted CSVs) can see them —
+for example, carrying the county each node belongs to:
+
+```bash
+mapatlas add get_isoperimetric_scores examples/cycleWalk_ct_slice.jsonl.gz out.jsonl.gz \
+  --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME \
+  --area-col area --border-col border_length --edge-perimeter-col length \
+  --node-data COUNTY --overwrite
+```
+
+By default it is an error for a requested field to already exist on a map; pass
+`--overwrite` to recompute it instead, e.g. after fixing a bug in a writer:
+
+```bash
+mapatlas add get_isoperimetric_scores examples/cycleWalk_ct_slice.jsonl.gz out.jsonl.gz \
+  --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME \
+  --area-col area --border-col border_length --edge-perimeter-col length --overwrite
+```
+
+The output atlas's header records an
+`"added map data"` provenance entry (visible in `mapatlas info`) listing the added
+fields, the graph used, and the date; adding fields does not change the map data
+type (`Dict{String,Any}`), so the atlas stays readable by any existing reader.
+
+### Partisan writers (vote margins / seats)
+
+The writers `get_partisan_margins` (each district's first-party two-party vote
+share, `100·votes1/(votes1+votes2)`) and `get_partisan_seats` (count of districts
+the first party wins) are parameterized by a pair of vote columns, supplied with
+`--vote-cols` (columns your graph JSON must carry). Give one or more `votes1,votes2`
+pairs separated by `;`:
+
+```bash
+mapatlas add get_partisan_margins examples/cycleWalk_ct_slice.jsonl.gz out.jsonl.gz \
+  --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME \
+  --vote-cols "G20PREDEM,G20PREREP"
+```
+
+Each pair adds its own field `get_partisan_margins_<votes1>_<votes2>` (one per
+election); the vote columns are kept on the graph automatically. The
+same `--add get_partisan_margins --vote-cols …` works for `mapatlas extract-map-data`,
+writing one CSV per expanded field.
+

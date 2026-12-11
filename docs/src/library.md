@@ -1,8 +1,8 @@
 # AtlasUtilities library reference
 
-AtlasUtilities is the library behind the `mapatlas` command (see [README.md](README.md)): everything the
+AtlasUtilities is the library behind the `mapatlas` command (see [the command reference](cli/index.md)): everything the
 command does is a function here, usable from other Julia code. For the relabeling algorithm and its file formats,
-see [relabel.md](relabel.md).
+see [the relabeling specification](relabel.md).
 
 ## Setup
 
@@ -347,7 +347,7 @@ using AtlasUtilities, Shapefile      # Shapefile only for shapefile geometry
 r = writeAtlasViewer("run.jsonl.gz", "precincts.zip", "view.html"; key = "county,prec_id")
 ```
 
-Writes a self-contained HTML page showing the atlas's maps one at a time (see `mapatlas view` in the README for
+Writes a self-contained HTML page showing the atlas's maps one at a time (see [`mapatlas view`](cli/view.md) for
 the page). `geometry` is a path or a `ViewerGeometry`. Keywords: `key`, `every`, `range`, `max_maps` (default
 20,000; 0 for no limit), `align` (`:previous`, `:first`, `:none`), `county_column`, `key_join`, `title`,
 `population_file`/`population_attr`, `cores`, `progress`, `keep_partial`, and `starting`, a function called before

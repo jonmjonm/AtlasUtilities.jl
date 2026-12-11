@@ -150,7 +150,7 @@ The atlas's header rendered as text: the "Atlas Header" block (description, date
 map/weight types, format version, and -- when present -- a note that a run script and/or TOML
 config are embedded and extractable), the "Atlas Parameters" block, and a
 "Map Data Fields" block listing `fieldNames` (the field names found in the first
-map, e.g. `log_spanning_trees`; see [`firstMapFieldNames`](@ref)), with the bulky
+map, e.g. `log_spanning_trees`; see `firstMapFieldNames`), with the bulky
 embedded generating `script`/`toml_config` entries omitted. This is exactly what
 `mapatlas info` prints (minus the script/config bodies) and is reused verbatim in the
 `about.md` that `mapatlas extract-map-data` writes alongside the CSVs. Given a path, it opens the atlas and

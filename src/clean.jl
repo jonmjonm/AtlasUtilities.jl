@@ -228,7 +228,7 @@ so `dst` has `src`'s format version (convert it with AtlasIO's `convertAtlas`). 
 as paths, so check free text by eye (`mapatlas info`).
 
 `dst` is written under a temporary name and moved into place when complete, replacing any file there; it may be
-`src` itself. With `keep_partial`, a failed run keeps what it wrote (see [`writeReplacing`](@ref)). `cores` is
+`src` itself. With `keep_partial`, a failed run keeps what it wrote (see `writeReplacing`). `cores` is
 the number of threads that compress a `.gz` output.
 
 Returns `(maps, formatVersion, removed, shortened, absent)`: the number of maps copied, the format version, the keys
