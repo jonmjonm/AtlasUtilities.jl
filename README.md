@@ -28,7 +28,7 @@ in two packages that live in this repository:
 | `mapatlas summarize-map-data <Atlas1> [--max-maps n]` | Print each map-data field's mean, std and quartiles, and their weighted versions when the map weights vary. |
 | `mapatlas extract-assignments <Atlas1> [--graph <graph.json>] [--no-compression] [--force] [--quiet]` | Write a single wide CSV (`name`, then one column per node) with each map's per-node district number; multiscale atlases are written per finest unit (the graph's with `--graph`). |
 | `mapatlas view <atlas> --geo <file> --key <columns> [--serve]` | show the maps one at a time in a web page, stepped with the keyboard: written to a file, or served while the atlas is read |
-| `mapatlas movie <atlas> --geo <file> --key <columns> [-o <out.mp4>]` | make a movie of the maps, one map per frame (needs ffmpeg) |
+| `mapatlas movie <atlas> --geo <file> --key <columns> [-o <out.mp4>]` | make a movie of the maps, one map per frame |
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for full option details.
 
@@ -615,8 +615,8 @@ mapatlas movie run.jsonl.gz --geo precincts.zip --key county,prec_id --range 1:5
 mapatlas movie run.jsonl.gz --geo precincts.zip --key county,prec_id --every 20 --show get_log_spanning_forests
 ```
 
-It needs the program [ffmpeg](https://ffmpeg.org) on the `PATH` (with MacPorts, `port install ffmpeg`); no Julia
-package is involved. `--geo`, `--key`, `--range`, `--every`, `--align` and the other geometry and matching options
+The [ffmpeg](https://ffmpeg.org) it runs comes with the package (FFMPEG_jll), so nothing needs installing.
+`--geo`, `--key`, `--range`, `--every`, `--align` and the other geometry and matching options
 are those of `mapatlas view`, and the colors are the same. `--fps` sets the maps a second (default 8), `--width`
 the size (default 1600 pixels, 800 for a GIF). Above each map is its number, with the value of a data field if
 `--show` names one; `--no-caption` leaves it off. At most 3,000 maps are shown unless `--max-frames` says otherwise.

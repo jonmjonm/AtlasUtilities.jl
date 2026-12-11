@@ -40,6 +40,7 @@ include("viewerdata.jl")      # viewer maps: one district number per geometry ro
 include("viewer.jl")         # writeAtlasViewer: the static HTML map viewer
 include("serve.jl")          # serveAtlasViewer: the same page served live
 include("render.jl")         # districtsByRow, mapSVG, viewMaps: maps in memory; the district colors
+include("programs.jl")      # ffmpeg and unzip, from their JLL packages
 include("movie.jl")          # writeAtlasMovie: a movie of the maps, through ffmpeg
 
 # Reading

@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Programs come with the package
+
+- ffmpeg (for `writeAtlasMovie` and `mapatlas movie`) and unzip (for a zipped shapefile in `loadViewerGeometry`) are
+  now run from the JLL packages FFMPEG_jll and unzip_jll, which Pkg installs with AtlasUtilities. Nothing has to be
+  installed on the machine, and a zipped shapefile now works on Windows, which has no `unzip`.
+- `writeAtlasMovie`'s `ffmpeg` keyword now defaults to `nothing`, meaning the bundled ffmpeg. Give a name or path
+  (`ffmpeg = "ffmpeg"`, which is looked up on the `PATH`) to use your own build. A name that is not found is still
+  an error.
+
 ## [0.5.0] - 2026-12-08
 
 The first release in the Julia General registry: AtlasUtilities 0.5.0, with the `mapatlas` command as AtlasCLI 0.1.0.
