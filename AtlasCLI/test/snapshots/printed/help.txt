@@ -117,8 +117,8 @@ Commands
                                                             default), as a JSON array of strings.
 
   movie                                                     Make a movie of the maps of atlas Atlas1, one map per frame,
-                                                            colored as mapatlas view colors them. It needs the
-                                                            program ffmpeg on the PATH.
+                                                            colored as mapatlas view colors them. Its ffmpeg
+                                                            comes with the package.
 
   relabel                                                   Relabel district numbers across atlas Atlas1 so consecutive
                                                             maps stay as similar as possible, writing the result to
