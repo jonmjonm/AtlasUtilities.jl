@@ -19,10 +19,10 @@ Run `mapatlas --help` or `mapatlas <subcommand> --help` for the options.
 Julia 1.11 or later. Installing the package runs a build step that puts a `mapatlas` launcher in
 `~/.julia/bin/` (add that directory to your `PATH`), gives the command its own Julia environment, and installs
 shell completions. See the
-[installation instructions](https://jonmjonm.github.io/AtlasUtilities.jl/dev/cli/#Installation) for the details and for installing from a clone.
+[installation instructions](https://jonmjonm.github.io/AtlasUtilities.jl/stable/cli/#Installation) for the details and for installing from a clone.
 
 ## Documentation
 
 The full command reference is part of the
-[AtlasUtilities documentation](https://jonmjonm.github.io/AtlasUtilities.jl/dev/cli/): one page for each group of commands, with examples, threading
+[AtlasUtilities documentation](https://jonmjonm.github.io/AtlasUtilities.jl/stable/cli/): one page for each group of commands, with examples, threading
 and the example atlases.
