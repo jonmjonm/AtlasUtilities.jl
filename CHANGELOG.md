@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-12
+
+### Documentation
+
+- A Documenter site, at https://jonmjonm.github.io/AtlasUtilities.jl, replaces the long README: the library
+  reference and the relabeling specification, an API page built from the docstrings, and the `mapatlas` command
+  reference split over several pages.
+- The README is now short, with an example of the library. AtlasCLI has its own README.
+- The planning notes moved from `docs/` to `plans/`.
+
 ### Programs come with the package
 
 - ffmpeg (for `writeAtlasMovie` and `mapatlas movie`) and unzip (for a zipped shapefile in `loadViewerGeometry`) are
