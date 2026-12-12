@@ -1,6 +1,7 @@
 # AtlasCLI
 
-The `mapatlas` command for redistricting **Atlas** files, built on the
+The `mapatlas` command for redistricting **Atlas** files (see the
+[Atlas format](https://duke.is/QGAtlas)), built on the
 [AtlasUtilities](https://github.com/jonmjonm/AtlasUtilities.jl) library. It has thirteen subcommands:
 `info`, `convert`, `clean`, `list-map-data`, `list-nodes`, `relabel`, `add`, `extract-map-data`,
 `extract-map-data-histogram`, `summarize-map-data`, `extract-assignments`, `view` and `movie`.
@@ -26,3 +27,7 @@ shell completions. See the
 The full command reference is part of the
 [AtlasUtilities documentation](https://jonmjonm.github.io/AtlasUtilities.jl/stable/cli/): one page for each group of commands, with examples, threading
 and the example atlases.
+
+AtlasCLI is part of the Quantifying Gerrymandering project. Its [code documentation](https://duke.is/QGDoc) has the
+[AtlasUtilities.jl page](https://quantifyinggerrymandering.pages.oit.duke.edu/codedoc/atlasUtilities.html), which covers the library this command is built on, alongside the pages on the
+Atlas format, CycleWalk and the other tools.

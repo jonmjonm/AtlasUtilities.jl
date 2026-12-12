@@ -6,8 +6,9 @@
 
 A Julia library for working with redistricting **Atlas** files, the map container produced by the
 Quantifying Gerrymandering tooling (see the
-[Atlas format](https://github.com/jonmjonm/AtlasIO.jl/blob/main/atlas_format.md)). An atlas holds many
-districting plans ("maps"), usually the output of a sampler such as CycleWalk. The library reads an atlas's
+[Atlas format](https://github.com/jonmjonm/AtlasIO.jl/blob/main/atlas_format.md); see also
+[duke.is/QGAtlas](https://duke.is/QGAtlas)). An atlas holds many
+districting plans ("maps"), usually the output of a sampler such as [CycleWalk](https://duke.is/CycleWalk). The library reads an atlas's
 header, relabels districts so consecutive maps stay consistent, summarizes and extracts per-map data, and writes a
 self-contained HTML viewer or a movie of the maps.
 
@@ -42,6 +43,9 @@ relabelAtlas("examples/demo_grid_4x4.jsonl.gz", "relabeled.jsonl.gz")
 The [documentation](https://jonmjonm.github.io/AtlasUtilities.jl/stable/) has the
 [library reference](https://jonmjonm.github.io/AtlasUtilities.jl/stable/library/), the [relabeling specification](https://jonmjonm.github.io/AtlasUtilities.jl/stable/relabel/), and the
 reference for the `mapatlas` command.
+
+AtlasUtilities is part of the Quantifying Gerrymandering project. Its [code documentation](https://duke.is/QGDoc) has the
+[AtlasUtilities.jl page](https://quantifyinggerrymandering.pages.oit.duke.edu/codedoc/atlasUtilities.html) alongside the pages on the Atlas format, CycleWalk and the other tools.
 
 ## The `mapatlas` command
 
