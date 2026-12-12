@@ -1,7 +1,7 @@
 # AtlasUtilities
 
 [![CI](https://github.com/jonmjonm/AtlasUtilities.jl/actions/workflows/ci.yml/badge.svg)](https://github.com/jonmjonm/AtlasUtilities.jl/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://jonmjonm.github.io/AtlasUtilities.jl/dev/)
+[![Docs](https://img.shields.io/badge/docs-stable-blue.svg)](https://jonmjonm.github.io/AtlasUtilities.jl/stable/)
 [![codecov](https://codecov.io/gh/jonmjonm/AtlasUtilities.jl/graph/badge.svg)](https://codecov.io/gh/jonmjonm/AtlasUtilities.jl)
 
 A Julia library for working with redistricting **Atlas** files, the map container produced by the
@@ -39,8 +39,8 @@ relabelAtlas("examples/demo_grid_4x4.jsonl.gz", "relabeled.jsonl.gz")
 
 ## Documentation
 
-The [documentation](https://jonmjonm.github.io/AtlasUtilities.jl/dev/) has the
-[library reference](https://jonmjonm.github.io/AtlasUtilities.jl/dev/library/), the [relabeling specification](https://jonmjonm.github.io/AtlasUtilities.jl/dev/relabel/), and the
+The [documentation](https://jonmjonm.github.io/AtlasUtilities.jl/stable/) has the
+[library reference](https://jonmjonm.github.io/AtlasUtilities.jl/stable/library/), the [relabeling specification](https://jonmjonm.github.io/AtlasUtilities.jl/stable/relabel/), and the
 reference for the `mapatlas` command.
 
 ## The `mapatlas` command
