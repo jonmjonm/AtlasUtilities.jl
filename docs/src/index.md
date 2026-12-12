@@ -17,7 +17,7 @@ This repository holds two packages:
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/jonmjonm/AtlasUtilities.jl")   # Pkg.add("AtlasUtilities") once registered
+Pkg.add("AtlasUtilities")
 ```
 
 The writer functions need CycleWalk (`Pkg.add("CycleWalk")`); load it with `using CycleWalk`. Reading
