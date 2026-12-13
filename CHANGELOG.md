@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- A zipped shapefile (`loadViewerGeometry`) is now unpacked with the `7z` of p7zip_jll, a standard library that
+  comes with Julia, in place of unzip_jll, which the General registry has deprecated (it mishandles UTF-8 file
+  names on Windows). AtlasUtilities no longer depends on unzip_jll, and Pkg stops warning about it.
+
 ## [0.5.1] - 2026-12-12
 
 ### Documentation
