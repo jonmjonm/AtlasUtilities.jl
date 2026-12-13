@@ -1,11 +1,12 @@
-# The external programs the library runs, ffmpeg (the movie) and unzip (a zipped shapefile). Each comes from a JLL
+# The external programs the library runs, ffmpeg (the movie) and 7-Zip (a zipped shapefile). Each comes from a JLL
 # package: a prebuilt binary that Pkg downloads with the package, so nothing has to be installed on the machine.
 #
 # The JLLs are loaded when first needed, not with the package: FFMPEG_jll brings about 30 library packages that take
 # about half a second to load, which a user who never makes a movie should not wait for. They are ordinary
-# dependencies (listed in Project.toml, installed and precompiled by Pkg); only the `using` is delayed.
+# dependencies (listed in Project.toml, installed and precompiled by Pkg); only the `using` is delayed. p7zip_jll is
+# a standard library, shipped with Julia, so it is never downloaded.
 
-"The JLL package `name` (`:FFMPEG_jll`, `:unzip_jll`), loaded now."
+"The JLL package `name` (`:FFMPEG_jll`, `:p7zip_jll`), loaded now."
 loadJLL(name::Symbol) = Base.require(@__MODULE__, name)
 
 """
@@ -29,13 +30,13 @@ function ffmpegProgram(ffmpeg::Union{Nothing,AbstractString} = nothing; caller::
 end
 
 """
-    unzipProgram() -> Cmd
+    p7zipProgram() -> Cmd
 
-The command that runs `unzip`, from unzip_jll.
+The command that runs `7z` (7-Zip), from p7zip_jll, the standard library Pkg itself uses to unpack downloads.
 """
-function unzipProgram()
-    jll = loadJLL(:unzip_jll)
+function p7zipProgram()
+    jll = loadJLL(:p7zip_jll)
     Base.invokelatest(jll.is_available) ||
-        error("unzip_jll has no unzip for this platform; unzip the shapefile yourself and give the .shp.")
-    return Base.invokelatest(jll.unzip)
+        error("p7zip_jll has no 7z for this platform; unzip the shapefile yourself and give the .shp.")
+    return Base.invokelatest(jll.p7zip)
 end
