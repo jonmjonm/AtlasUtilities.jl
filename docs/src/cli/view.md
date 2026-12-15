@@ -10,6 +10,14 @@ mapatlas view run.jsonl.gz --geo precincts.zip --key county,prec_id --open
 mapatlas view grid.jsonl.gz --geo Data/grid_graph_10_by_10.json --key node_name -o grid.html
 ```
 
+From a clone of the repository, with the example atlases and the geometry in `Data/`, for Connecticut and North
+Carolina:
+
+```sh
+mapatlas view examples/cycleWalk_ct_slice.jsonl.gz --geo Data/shapefile_CT.zip --key NAME -o ct.html --open
+mapatlas view examples/atlas_ordered.jsonl.gz --geo Data/northCarolinaPrecinct2021.zip --key county,prec_id -o nc.html --open
+```
+
 `--geo` is a shapefile (`.shp`, or a `.zip` holding one) or a node-link graph JSON whose nodes have `x_location` and
 `y_location`. `--key` names the column(s) that match the atlas's node names, coarsest first. With
 `county,prec_id` a node may be named by both parts, by the county alone (multiscale atlases), or by the two joined
@@ -55,6 +63,13 @@ Make a movie of the maps of an atlas, one map per frame, as `.mp4` or `.gif`.
 ```sh
 mapatlas movie run.jsonl.gz --geo precincts.zip --key county,prec_id --range 1:500 -o run.mp4
 mapatlas movie run.jsonl.gz --geo precincts.zip --key county,prec_id --every 20 --show get_log_spanning_forests
+```
+
+For the example atlases, from a clone of the repository:
+
+```sh
+mapatlas movie examples/cycleWalk_ct_slice.jsonl.gz --geo Data/shapefile_CT.zip --key NAME -o ct.mp4 --show get_log_spanning_forests
+mapatlas movie examples/atlas_ordered.jsonl.gz --geo Data/northCarolinaPrecinct2021.zip --key county,prec_id -o nc.mp4 --show get_log_spanning_forests
 ```
 
 The [ffmpeg](https://ffmpeg.org) it runs comes with the package (FFMPEG_jll), so nothing needs installing.
