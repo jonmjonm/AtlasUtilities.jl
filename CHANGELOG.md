@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-14
+
 ### Changed
 
 - A zipped shapefile (`loadViewerGeometry`) is now unpacked with the `7z` of p7zip_jll, a standard library that
