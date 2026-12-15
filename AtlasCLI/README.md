@@ -17,10 +17,16 @@ Run `mapatlas --help` or `mapatlas <subcommand> --help` for the options.
 
 ## Installation
 
-Julia 1.11 or later. Installing the package runs a build step that puts a `mapatlas` launcher in
+Julia 1.11 or later:
+
+```bash
+julia --project=@mapatlas -e 'using Pkg; Pkg.add("AtlasCLI")'
+```
+
+Installing the package runs a build step that puts a `mapatlas` launcher in
 `~/.julia/bin/` (add that directory to your `PATH`), gives the command its own Julia environment, and installs
 shell completions. See the
-[installation instructions](https://jonmjonm.github.io/AtlasUtilities.jl/stable/cli/#Installation) for the details and for installing from a clone.
+[installation instructions](https://jonmjonm.github.io/AtlasUtilities.jl/stable/cli/#Installation) for the details, updating, and installing from GitHub or a clone.
 
 ## Documentation
 

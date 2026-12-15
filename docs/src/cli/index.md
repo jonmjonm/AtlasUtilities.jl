@@ -30,20 +30,28 @@ and gives the command its own Julia environment
 (`~/.julia/scratchspaces/633115ed-…/env`), with both packages developed into it and
 precompiled, plus shell completions (zsh or bash) in `~/.julia/completions`.
 
-**Straight from GitHub**, add **both** packages in one call:
-AtlasCLI finds the library next to it in the repository, which an installed copy of
-AtlasCLI alone cannot do. `@mapatlas` is a named environment that holds them, kept out
-of your default one; Julia runs the build step on install:
+**From the Julia General registry** (the released version). `@mapatlas` is a named
+environment that holds the package, kept out of your default one; Julia runs the build
+step on install:
 
 ```bash
-julia --project=@mapatlas -e 'import Pkg; url = "https://github.com/jonmjonm/AtlasUtilities.jl"
-    Pkg.add([Pkg.PackageSpec(url = url), Pkg.PackageSpec(url = url, subdir = "AtlasCLI")])'
+julia --project=@mapatlas -e 'using Pkg; Pkg.Registry.update(); Pkg.add("AtlasCLI")'
 ```
 
 To update later:
 
 ```bash
-julia --project=@mapatlas -e 'import Pkg; Pkg.update(); Pkg.build("AtlasCLI")'
+julia --project=@mapatlas -e 'using Pkg; Pkg.update(); Pkg.build("AtlasCLI")'
+```
+
+**Straight from GitHub**, for changes not yet released, add **both** packages in one call:
+AtlasCLI finds the library next to it in the repository, which an installed copy of
+AtlasCLI alone cannot do. Use this in place of the registry install, with the same
+update command:
+
+```bash
+julia --project=@mapatlas -e 'import Pkg; url = "https://github.com/jonmjonm/AtlasUtilities.jl"
+    Pkg.add([Pkg.PackageSpec(url = url), Pkg.PackageSpec(url = url, subdir = "AtlasCLI")])'
 ```
 
 **From a clone** (also for working on the packages):
