@@ -80,8 +80,9 @@ rgs(; kw...) = resolveGraphSpec("test"; kw...)
 
     @testset "listWriterDetails: plain + partisan writers" begin
         d = listWriterDetails()
-        @test first.(d.plain) == cycleWalkWriterNames()
-        @test all(fast == hasFastMethod(getfield(CycleWalk, Symbol(n))) for (n, fast) in d.plain)
+        flat = ["get_log_spanning_forests_flat", "get_log_spanning_trees_flat"]
+        @test first.(d.plain) == sort([cycleWalkWriterNames(); flat])
+        @test all(fast == (n in flat || hasFastMethod(getfield(CycleWalk, Symbol(n)))) for (n, fast) in d.plain)
         @test d.partisan == ["get_partisan_margins", "get_partisan_seats"]
     end
 

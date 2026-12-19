@@ -462,9 +462,14 @@ its header records as `"levels in graph"`. `addMapData(src, dst, functions; ...)
 from `node_col` or `config` win, with a warning if they are not the recorded ones. Older CycleWalk atlases do not
 record them, so they need `node_col`.
 
-The writers see only the graph of the finest units. With several key columns, `get_log_spanning_trees`,
-`get_log_spanning_forests` and `get_log_linking_edges` therefore differ from what a multiscale sampler records
-under the same name, which counts only what respects the levels; building a `WriterSet` with one of these warns.
+With two key columns, `get_log_spanning_trees` and `get_log_spanning_forests` count only the trees that stay connected
+within each county (or the district's piece of it), as MetropolizedForestRecom does; the value is `-Inf` where there are
+none, which `addMapData` reports as an error. `get_log_spanning_trees_flat` and `get_log_spanning_forests_flat` count
+all the trees on the finest units, as CycleWalk does. With one key column the two kinds are equal; with three or more,
+only the `_flat` ones are available.
+
+The other writers see only the graph of the finest units. With several key columns, `get_log_linking_edges` therefore
+differs from what MetropolizedForestRecom records under that name; building a `WriterSet` with it warns.
 
 ### `addMapData`
 

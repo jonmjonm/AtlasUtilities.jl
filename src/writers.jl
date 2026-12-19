@@ -22,9 +22,13 @@ With `atlas`, the path of the atlas the writers are for, `node_col` may be left 
 columns (`"levels in graph"` in its header, which `atlasInfo` shows). Key columns given by `node_col` or `config`
 win, with a warning if they are not the recorded ones.
 
-The writers see only the graph of the finest units. For `get_log_spanning_trees`, `get_log_spanning_forests` and
-`get_log_linking_edges` that differs from what a multiscale sampler records under the same name, which counts only
-what respects the levels; with several key columns, asking for one of these gives a warning.
+With two key columns, `get_log_spanning_trees` and `get_log_spanning_forests` count only the trees that stay
+connected within each county (or the district's piece of it), as MetropolizedForestRecom does: `-Inf` if there are
+none. `get_log_spanning_trees_flat` and `get_log_spanning_forests_flat` count all the trees on the finest units, as
+CycleWalk does; with more than two key columns only these are available, and with one the two kinds are equal.
+
+The other writers see only the graph of the finest units. For `get_log_linking_edges` that differs from what
+MetropolizedForestRecom records under the same name; with several key columns, asking for it gives a warning.
 
 Building one needs CycleWalk (`using CycleWalk`), which provides it through the AtlasUtilitiesCycleWalkExt
 extension.
@@ -115,7 +119,7 @@ function computeWriters end
     listWriters() -> Vector{String}
 
 The writer names `WriterSet` (and `addMapData`) accept, sorted: every CycleWalk `get_*` writer that runs on a
-partition (see `cycleWalkWriterNames`), and the partisan writers `get_partisan_margins` and
+partition (see `cycleWalkWriterNames`), the `_flat` spanning-tree counts (see [`WriterSet`](@ref)), and the partisan writers `get_partisan_margins` and
 `get_partisan_seats`, which need `vote_cols`.
 
 Needs CycleWalk (`using CycleWalk`), which provides it through the AtlasUtilitiesCycleWalkExt extension.

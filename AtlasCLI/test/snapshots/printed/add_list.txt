@@ -10,7 +10,9 @@ Writer functions usable with mapatlas add / --add (CycleWalk <version>):
   get_log_district_trees_data
   get_log_linking_edges
   get_log_spanning_forests (fast)
+  get_log_spanning_forests_flat (fast)
   get_log_spanning_trees (fast)
+  get_log_spanning_trees_flat (fast)
   get_neighbor_lists
 
 Partisan writers (require --vote-cols votes1,votes2[;votes1,votes2...]):

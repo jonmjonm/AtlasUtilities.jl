@@ -9,11 +9,17 @@
 - The key columns may be left out when the atlas records them (`levels in graph` in `mapatlas info`): `mapatlas add`,
   `--add` and `addMapData` read them from the atlas, and `WriterSet` and `loadGraph` from a new `atlas` keyword.
   `--node-col` and a config's `geo_units` still win, with a warning if they differ from the recorded ones.
-- A warning when `get_log_spanning_trees`, `get_log_spanning_forests` or `get_log_linking_edges` is computed with
-  several key columns: the writers ignore the levels, so the value is not the one a multiscale sampler records.
+- `get_log_spanning_trees_flat` and `get_log_spanning_forests_flat`: the number of all spanning trees on the finest
+  units, as CycleWalk counts them, whatever the key columns.
+- A warning when `get_log_linking_edges` is computed with several key columns: the writer ignores the levels, so the
+  value is not the one a multiscale sampler records.
 
 ### Changed
 
+- With two key columns, `get_log_spanning_trees` and `get_log_spanning_forests` now count only the trees that stay
+  connected within each county, as MetropolizedForestRecom does, in place of all trees on the precincts. This changes
+  the values for a config with two `geo_units`; the `_flat` writers give the old ones. With three or more key columns
+  the plain names are an error. Nothing changes with one key column.
 - The fast writers look up each map's districts with an index built once per run, so they take less time per map.
 - Key columns that do not name each node of the graph once, or are missing from it, are now reported by name, in
   place of `AssertionError: false` from MetropolizedForestRecom.

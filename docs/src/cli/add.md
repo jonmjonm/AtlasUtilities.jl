@@ -106,10 +106,20 @@ Otherwise give `--node-col` every key column, coarsest first, separated by comma
 `--config` they are the `geo_units`. The columns together must name each node of the graph once. Precinct names often repeat from county to county, so
 `--node-col prec_id` alone is an error that says so.
 
-The writers see only the graph of the finest units. For three of them, `get_log_spanning_trees`,
-`get_log_spanning_forests` and `get_log_linking_edges`, the value therefore differs from the one a multiscale
-sampler (MetropolizedForestRecom) records under the same name, which counts only what respects the levels.
-`mapatlas` prints a warning when you ask for one of these with several key columns.
+The spanning-tree counts come in two kinds:
+
+| Writers | Trees counted in each district |
+| --- | --- |
+| `get_log_spanning_trees`, `get_log_spanning_forests` | With two key columns, only those that stay connected within each county (or the district's piece of it), as MetropolizedForestRecom counts them for a multiscale run. With one key column, all. |
+| `get_log_spanning_trees_flat`, `get_log_spanning_forests_flat` | All spanning trees on the precincts, as CycleWalk counts them, whatever the key columns. |
+
+If a district's piece of a county is not connected, the first kind counts no trees. The log of zero cannot be
+written to an atlas, so `mapatlas add` stops with an error that names the map; use the `_flat` writer there. With
+three or more key columns, only the `_flat` writers are available.
+
+The other writers see only the graph of the precincts. For `get_log_linking_edges` the value therefore differs from
+the one MetropolizedForestRecom records under that name, and `mapatlas` prints a warning when you ask for it with
+several key columns.
 
 ### Partisan writers (vote margins / seats)
 
