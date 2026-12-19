@@ -173,16 +173,3 @@ function cycleWalkHint(io, exc, argtypes, kwargs)
     Base.get_extension(@__MODULE__, :AtlasUtilitiesCycleWalkExt) === nothing || return
     print(io, "\n", nameof(f), " needs CycleWalk: run `using CycleWalk` (install with `Pkg.add(\"CycleWalk\")`).")
 end
-
-# ---------------------------------------------------------------------------
-# Optional string keywords
-# ---------------------------------------------------------------------------
-
-"A keyword that names a file or a column, or is not given (`nothing`; an empty string counts as not given too)."
-const OptString = Union{Nothing,AbstractString}
-
-"A keyword that names one column or several (a vector), or is not given, as for [`OptString`](@ref)."
-const OptColumns = Union{OptString,AbstractVector{<:AbstractString}}
-
-"Whether an [`OptString`](@ref) or [`OptColumns`](@ref) keyword was given."
-isgiven(x) = x !== nothing && !isempty(x)

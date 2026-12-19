@@ -262,6 +262,12 @@ mapsof(path) = (io = smartOpen(path, "r"); a = openAtlas(io); ms = Map[]; while 
         catch e
             e
         end
-        @test err isa ErrorException && occursin("levels in graph", err.msg)
+        @test err isa ErrorException && startswith(err.msg, "mapatlas relabel: ") && occursin("levels in graph", err.msg)
+        @test occursin("pass --node-col <column>", err.msg)
+        # ... or --node-col
+        @test atlascli("relabel", nolevels, joinpath(dir, "y.jsonl"), graph, "--weight-population", popgraph,
+                       "--population-attr", "pop", "--node-col", "county,prec", "--quiet")[1] == 0
+        @test atlascli("extract-assignments", nolevels, "--graph", graph, "--node-col", "county,prec", "--quiet")[1] == 0
+        @test isfile(joinpath(dir, "nolevels-assignments.csv.gz"))
     end
 end

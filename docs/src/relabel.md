@@ -144,7 +144,7 @@ passed as `<graph.json>`, since dual-graph files typically already carry a
 population attribute (e.g. NC_pct21.json's nodes have `pop2020cen`) alongside
 the level attributes. Its nodes are keyed the same way as the dual-graph
 hierarchy: by the tuple of attributes named in the atlas param
-`"levels in graph"`. This param is required whether or not `<graph.json>` is
+`"levels in graph"`, or by `--node-col` for an atlas without it. One of the two is required whether or not `<graph.json>` is
 also given — i.e. population weighting works for both fixed-resolution and
 multiscale atlases:
 

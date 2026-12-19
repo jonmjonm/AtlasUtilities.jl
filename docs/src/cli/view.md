@@ -15,11 +15,13 @@ Carolina:
 
 ```sh
 mapatlas view examples/cycleWalk_ct_slice.jsonl.gz --geo Data/shapefile_CT.zip --key NAME -o ct.html --open
-mapatlas view examples/atlas_ordered.jsonl.gz --geo Data/northCarolinaPrecinct2021.zip --key county,prec_id -o nc.html --open
+mapatlas view examples/atlas_ordered.jsonl.gz --geo Data/northCarolinaPrecinct2021.zip -o nc.html --open
 ```
 
 `--geo` is a shapefile (`.shp`, or a `.zip` holding one) or a node-link graph JSON whose nodes have `x_location` and
-`y_location`. `--key` names the column(s) that match the atlas's node names, coarsest first. With
+`y_location`. `--key` names the column(s) that match the atlas's node names, coarsest first. Leave it out if the
+atlas records them (`levels in graph` in `mapatlas info`) and the geometry's columns have the same names, as for the
+North Carolina example above; a column that is missing is an error that lists the ones there are. With
 `county,prec_id` a node may be named by both parts, by the county alone (multiscale atlases), or by the two joined
 into one string, `DAVIDSON_18` (`--key-join` changes the `_`). Formats v1 and v2 are both read.
 
@@ -69,7 +71,7 @@ For the example atlases, from a clone of the repository:
 
 ```sh
 mapatlas movie examples/cycleWalk_ct_slice.jsonl.gz --geo Data/shapefile_CT.zip --key NAME -o ct.mp4 --show get_log_spanning_forests
-mapatlas movie examples/atlas_ordered.jsonl.gz --geo Data/northCarolinaPrecinct2021.zip --key county,prec_id -o nc.mp4 --show get_log_spanning_forests
+mapatlas movie examples/atlas_ordered.jsonl.gz --geo Data/northCarolinaPrecinct2021.zip -o nc.mp4 --show get_log_spanning_forests
 ```
 
 The [ffmpeg](https://ffmpeg.org) it runs comes with the package (FFMPEG_jll), so nothing needs installing.

@@ -21,7 +21,9 @@ Options
 
   --key <columns>                                           the column or columns of the geometry that match the node
                                                             names of the atlas, comma separated, coarsest first, such as
-                                                            county,prec_id. Required.
+                                                            county,prec_id (default: the key columns the atlas
+                                                            records, levels in graph in mapatlas
+                                                            info).
 
   -o, --output <file>                                       the movie to write, ending in .mp4 or
                                                             .gif (default: the atlas name ending in

@@ -20,7 +20,7 @@ Installs a single `mapatlas` command with thirteen subcommands:
     `log_spanning_trees`) contained in the first map of the atlas, one per line.
   * `mapatlas list-nodes <atlas> [--map k]` — list the node ids in the
     k-th map of the atlas (k=1 by default) as a JSON array of strings.
-  * `mapatlas relabel <Atlas1> <Atlas2> [<graph.json>] [--first-map] [--quiet]
+  * `mapatlas relabel <Atlas1> <Atlas2> [<graph.json>] [--node-col <columns>] [--first-map] [--quiet]
     [--weight-population <pop.json> --population-attr <attr>]` — relabel
     district numbers across an atlas so consecutive maps stay consistent.
   * `mapatlas add <functions> <Atlas1> <Atlas2> [--config <param.toml>] [column flags]
@@ -38,12 +38,12 @@ Installs a single `mapatlas` command with thirteen subcommands:
   * `mapatlas summarize-map-data <Atlas1> [--max-maps <n>] [--quiet]` — print, per
     map-data field, its mean, standard deviation, and
     [min, 25% quartile, median, 75% quartile, max].
-  * `mapatlas extract-assignments <Atlas1> [--graph <graph.json>] [--no-compression] [--force] [--quiet]` —
+  * `mapatlas extract-assignments <Atlas1> [--graph <graph.json> [--node-col <columns>]] [--no-compression] [--force] [--quiet]` —
     write a single wide CSV of the district assignment of each map, per node (multiscale atlases: per finest unit).
-  * `mapatlas view <atlas> --geo <file> --key <columns> [-o <out.html>] [--every <k>] [--range <a:b>]
+  * `mapatlas view <atlas> --geo <file> [--key <columns>] [-o <out.html>] [--every <k>] [--range <a:b>]
     [--max-maps <n>] [--serve] [--port <n>] [--open]` — show the maps one at a time in a web page, stepped
     with the keyboard: write a self-contained file, or with `--serve` serve it while the atlas is read.
-  * `mapatlas movie <atlas> --geo <file> --key <columns> [-o <out.mp4|out.gif>] [--range <a:b>] [--every <k>]
+  * `mapatlas movie <atlas> --geo <file> [--key <columns>] [-o <out.mp4|out.gif>] [--range <a:b>] [--every <k>]
     [--fps <n>] [--show <field>] [--no-caption]` — make a movie of the maps, one map per frame (ffmpeg comes with the package).
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for details.
@@ -203,10 +203,12 @@ Relabel district numbers across atlas Atlas1 so consecutive maps stay as similar
 - `--weight-population <pop.json>`: weight the alignment by population instead
   of raw node counts. `<pop.json>` is a node-link JSON (often the same file as
   `graph`) whose nodes carry a population attribute, named by
-  `--population-attr`, and are keyed by the `"levels in graph"` param of the atlas.
-  Requires `--population-attr`.
+  `--population-attr`. Requires `--population-attr`.
 - `--population-attr <name>`: the population attribute name on the nodes of
   `<pop.json>` (e.g. `pop2020cen`). Required by `--weight-population`.
+- `--node-col <columns>`: the column or columns of `graph` and `<pop.json>` that the node names of the atlas use,
+  comma separated, coarsest first, such as `county,prec_id` (default: the ones the atlas records, `levels in graph`
+  in `mapatlas info`).
 
 # Flags
 
@@ -217,10 +219,11 @@ Relabel district numbers across atlas Atlas1 so consecutive maps stay as similar
 """
 @cast function relabel(atlas1::String, atlas2::String, graph::String = "";
                        first_map::Bool = false, quiet::Bool = false,
-                       weight_population::String = "", population_attr::String = "",
+                       weight_population::String = "", population_attr::String = "", node_col::String = "",
                        keep_partial::Bool = false)
     cli("relabel") do
-        relabelAtlas(atlas1, atlas2; graph = isempty(graph) ? nothing : graph, first_map = first_map,
+        relabelAtlas(atlas1, atlas2; graph = isempty(graph) ? nothing : graph, node_col = parseNodeCol(node_col),
+                     first_map = first_map,
                      population_file = isempty(weight_population) ? nothing : weight_population,
                      population_attr = isempty(population_attr) ? nothing : population_attr,
                      progress = !quiet, keep_partial = keep_partial)
@@ -484,7 +487,10 @@ Write atlas Atlas1 per-map district assignments to a single wide CSV, named from
 
 # Options
 
-- `--graph <graph.json>`: dual-graph JSON whose finest units (per the `levels in graph` parameter of the atlas) become the columns, e.g. every precinct, including those in counties never split.
+- `--graph <graph.json>`: dual-graph JSON whose finest units become the columns, e.g. every precinct, including those in counties never split.
+- `--node-col <columns>`: with `--graph`, the column or columns of the graph that the node names of the atlas use,
+  comma separated, coarsest first, such as `county,prec_id` (default: the ones the atlas records, `levels in graph`
+  in `mapatlas info`).
 
 # Flags
 
@@ -494,12 +500,13 @@ Write atlas Atlas1 per-map district assignments to a single wide CSV, named from
 - `--keep-partial`: if the command fails partway, keep what it wrote, as OUT.incomplete.EXT, for debugging
   (otherwise nothing is left; an existing output is never replaced by an incomplete one).
 """
-@cast function extract_assignments(atlas1::String; graph::String = "",
+@cast function extract_assignments(atlas1::String; graph::String = "", node_col::String = "",
                                    no_compression::Bool = false, force::Bool = false,
                                    quiet::Bool = false, keep_partial::Bool = false)
     cli("extract-assignments") do
         outpath = stripAtlasExt(atlas1) * "-assignments" * (no_compression ? ".csv" : ".csv.gz")
-        r = extractAssignments(atlas1, outpath; graph = isempty(graph) ? nothing : graph, force = force,
+        r = extractAssignments(atlas1, outpath; graph = isempty(graph) ? nothing : graph,
+                               node_col = parseNodeCol(node_col), force = force,
                                progress = !quiet, keep_partial = keep_partial)
         if r === nothing
             println("mapatlas extract-assignments: $outpath already exists; pass --force to overwrite.")
@@ -528,7 +535,8 @@ Write a web page that shows the maps of atlas Atlas1 one at a time, stepped with
 - `--geo <file>`: the geometry: a shapefile (`.shp`, or a `.zip` holding one), or a `.json` node-link graph whose
   nodes have `x_location` and `y_location`. Required.
 - `--key <columns>`: the column or columns of the geometry that match the node names of the atlas, comma
-  separated, coarsest first, such as `county,prec_id`. Required.
+  separated, coarsest first, such as `county,prec_id` (default: the key columns the atlas records, `levels in graph`
+  in `mapatlas info`).
 - `-o, --output <file>`: the page to write (default: the atlas name ending in `.view.html`).
 - `--every <k>`: show every k-th map (default: 1).
 - `--range <a:b>`: show maps a to b only.
@@ -562,7 +570,6 @@ Write a web page that shows the maps of atlas Atlas1 one at a time, stepped with
                     keep_partial::Bool = false, serve::Bool = false, port::Int = 0)
     cli("view") do
         isempty(geo) && error("mapatlas view: --geo is needed: a shapefile, or a graph JSON with node positions.")
-        isempty(key) && error("mapatlas view: --key is needed: the column(s) of --geo that match the atlas nodes.")
         align in ("previous", "first", "none") ||
             error("mapatlas view: --align must be previous, first or none, got $align.")
         county_column = no_county_lines ? "" : isempty(county_column) ? nothing : county_column
@@ -599,7 +606,8 @@ Make a movie of the maps of atlas Atlas1, one map per frame, colored as `mapatla
 - `--geo <file>`: the geometry: a shapefile (`.shp`, or a `.zip` holding one), or a `.json` node-link graph whose
   nodes have `x_location` and `y_location`. Required.
 - `--key <columns>`: the column or columns of the geometry that match the node names of the atlas, comma
-  separated, coarsest first, such as `county,prec_id`. Required.
+  separated, coarsest first, such as `county,prec_id` (default: the key columns the atlas records, `levels in graph`
+  in `mapatlas info`).
 - `-o, --output <file>`: the movie to write, ending in `.mp4` or `.gif` (default: the atlas name ending in `.mp4`).
 - `--range <a:b>`: show maps a to b only.
 - `--every <k>`: show every k-th map (default: 1).
@@ -631,7 +639,6 @@ Make a movie of the maps of atlas Atlas1, one map per frame, colored as `mapatla
                      open::Bool = false, quiet::Bool = false)
     cli("movie") do
         isempty(geo) && error("mapatlas movie: --geo is needed: a shapefile, or a graph JSON with node positions.")
-        isempty(key) && error("mapatlas movie: --key is needed: the column(s) of --geo that match the atlas nodes.")
         align in ("previous", "first", "none") ||
             error("mapatlas movie: --align must be previous, first or none, got $align.")
         no_caption && !isempty(show) &&

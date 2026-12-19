@@ -40,5 +40,10 @@ consistent.
       --weight-population Data/NC_pct21.json --population-attr pop2020cen
   ```
 
+- `--node-col <columns>` — the column or columns of both JSON files that the atlas's
+  node names use, comma separated, coarsest first (`county,prec_id`). It is needed
+  only if the atlas does not record them as its `levels in graph` (see
+  `mapatlas info`), as older CycleWalk atlases do not.
+
   See [the relabeling specification](../relabel.md) for the full specification.
 

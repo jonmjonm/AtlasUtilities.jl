@@ -67,6 +67,15 @@ mapatlas add get_isoperimetric_scores Atlas1.jsonl.gz Atlas2.jsonl.gz \
   --config param.toml --pop-col TOTPOP
 ```
 
+A CycleWalk run that gave its config file to the atlas writer stores it in the atlas (`mapatlas info` says so), and
+`--extract-script` writes it back out, with the run's script, into the current directory. The config then supplies the
+graph columns, and `--graph` replaces the graph's path, which is the one on the computer of the run:
+
+```bash
+mapatlas info run.jsonl.gz --extract-script      # prints the names of the files it writes, here param.toml
+mapatlas add get_isoperimetric_scores run.jsonl.gz out.jsonl.gz --config param.toml --graph Data/CT_pct20.json
+```
+
 `--node-data` keeps extra node attributes on the reconstructed graph so writers
 that read them (or downstream analysis of the extracted CSVs) can see them —
 for example, carrying the county each node belongs to:

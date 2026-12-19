@@ -171,14 +171,16 @@ r.removed        # ["user", "user_full_name", "script", "notes"]
 ### `relabelAtlas`
 
 ```julia
-relabelAtlas(src, dst; graph = nothing, first_map = false, population_file = nothing,
+relabelAtlas(src, dst; graph = nothing, node_col = nothing, first_map = false, population_file = nothing,
              population_attr = nothing, cores, progress = false, keep_partial = false) -> Int
 ```
 
 Relabels the district numbers of every map of `src` so consecutive maps are as similar as possible, writes `dst`
 and returns the number of maps. `graph` (a dual-graph JSON) is needed for multiscale atlases, whose node sets
 vary. `first_map = true` aligns every map to map 1 instead of to its predecessor. `population_file` and
-`population_attr` weight the alignment by population.
+`population_attr` weight the alignment by population. The columns of these files that the atlas's node keys use are the
+ones it records as `"levels in graph"`; for an atlas without them give `node_col`, a column or a vector of them,
+coarsest first. Given columns win, with a warning if they are not the recorded ones.
 
 ```julia
 relabelAtlas("atlas.jsonl.gz", "relabeled.jsonl.gz")
@@ -318,14 +320,14 @@ extractMapData("run.jsonl.gz"; writers = ws)
 ### `extractAssignments`, `assignmentMatrix`
 
 ```julia
-extractAssignments(atlasPath, outpath = <default>; graph = nothing, compress = true, force = false,
-                   cores, progress = false, keep_partial = false) -> (path, nmaps, units, scale) or nothing
-assignmentMatrix(atlasPath; graph = nothing, cores, progress = false, log_weights = false)
+extractAssignments(atlasPath, outpath = <default>; graph = nothing, node_col = nothing, compress = true,
+                   force = false, cores, progress = false, keep_partial = false) -> (path, nmaps, units, scale) or nothing
+assignmentMatrix(atlasPath; graph = nothing, node_col = nothing, cores, progress = false, log_weights = false)
     -> (names, weights, units, unitNames, districts, weightScale)
 ```
 
 The district of every unit in every map: written as one wide CSV (`<atlas>-assignments.csv[.gz]`), or returned
-as a `maps × units` matrix. With `graph`, the units are the dual graph's finest ones; otherwise the maps' nodes,
+as a `maps × units` matrix. With `graph`, the units are the dual graph's finest ones (`node_col` as for `relabelAtlas`); otherwise the maps' nodes,
 or for a multiscale atlas the finest regions seen in it. `extractAssignments` returns `nothing` if the file
 exists and `force` is not set, and `nmaps = 0` for an atlas with no maps; `scale` describes the columns when they
 are not simply the maps' nodes. The matrix holds 8 bytes per map per unit. `weights` are as recorded;
@@ -348,7 +350,8 @@ r = writeAtlasViewer("run.jsonl.gz", "precincts.zip", "view.html"; key = "county
 ```
 
 Writes a self-contained HTML page showing the atlas's maps one at a time (see [`mapatlas view`](cli/view.md) for
-the page). `geometry` is a path or a `ViewerGeometry`. Keywords: `key`, `every`, `range`, `max_maps` (default
+the page). `geometry` is a path or a `ViewerGeometry`. `key` names the geometry's columns that match the atlas's node
+keys; by default they are the ones the atlas records as `"levels in graph"`. Other keywords: `every`, `range`, `max_maps` (default
 20,000; 0 for no limit), `align` (`:previous`, `:first`, `:none`), `county_column`, `key_join`, `title`,
 `population_file`/`population_attr`, `cores`, `progress`, `keep_partial`, and `starting`, a function called before
 the maps are read through with the number of maps and an estimate of the size. Returns a `ViewerSummary` (public):

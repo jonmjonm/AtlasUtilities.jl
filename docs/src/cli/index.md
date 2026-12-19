@@ -9,14 +9,14 @@
 | `mapatlas clean <src> <dst> [--keep-script] [--keep-config] [--remove <keys>] [--keep <keys>] [--quiet]` | Copy an atlas without the personal information in its header (who ran it, the embedded sources, directories), for sharing; the maps are copied byte for byte. |
 | `mapatlas list-map-data <atlas>` | List the names of the data fields (e.g. `log_spanning_trees`) contained in the atlas's first map, one per line. |
 | `mapatlas list-nodes <atlas> [--map k]` | List the node ids in the atlas's k-th map (k=1 by default) as a JSON array of strings. |
-| `mapatlas relabel <Atlas1> <Atlas2> [<graph.json>] [--first-map] [--quiet] [--weight-population <pop.json> --population-attr <attr>]` | Relabel district numbers across every map in atlas `Atlas1` so consecutive maps stay as consistent as possible, writing the result to `Atlas2`. |
+| `mapatlas relabel <Atlas1> <Atlas2> [<graph.json>] [--node-col <columns>] [--first-map] [--quiet] [--weight-population <pop.json> --population-attr <attr>]` | Relabel district numbers across every map in atlas `Atlas1` so consecutive maps stay as consistent as possible, writing the result to `Atlas2`. |
 | `mapatlas add <functions> <Atlas1> <Atlas2> [--config <param.toml>] [column flags] [--overwrite] [--quiet]` / `mapatlas add --list-writers` | Evaluate one or more CycleWalk "pushable writer" functions (e.g. `get_log_spanning_trees`) on every map in `Atlas1` and add the results to the map data, writing to `Atlas2`; `--list-writers` prints the usable writer function names instead. |
 | `mapatlas extract-map-data <Atlas1> [--add <functions>] [--no-compression] [--force] [column flags]` | Write each map-data field to its own CSV (one row per map) in a directory named after the atlas; `--add` also computes writer functions to extract. |
 | `mapatlas extract-map-data-histogram <Atlas1> [--burn-in n] [--bin-range lo,hi \| --bins edges] [--integer true\|false\|auto] [--add <functions>] [...]` | Accumulate each map-data field into a histogram (one per index for a vector field) and write its bins as CSV and its statistics, density-based counts and moment checks as JSON. |
 | `mapatlas summarize-map-data <Atlas1> [--max-maps n]` | Print each map-data field's mean, std and quartiles, and their weighted versions when the map weights vary. |
-| `mapatlas extract-assignments <Atlas1> [--graph <graph.json>] [--no-compression] [--force] [--quiet]` | Write a single wide CSV (`name`, then one column per node) with each map's per-node district number; multiscale atlases are written per finest unit (the graph's with `--graph`). |
-| `mapatlas view <atlas> --geo <file> --key <columns> [--serve]` | show the maps one at a time in a web page, stepped with the keyboard: written to a file, or served while the atlas is read |
-| `mapatlas movie <atlas> --geo <file> --key <columns> [-o <out.mp4>]` | make a movie of the maps, one map per frame |
+| `mapatlas extract-assignments <Atlas1> [--graph <graph.json> [--node-col <columns>]] [--no-compression] [--force] [--quiet]` | Write a single wide CSV (`name`, then one column per node) with each map's per-node district number; multiscale atlases are written per finest unit (the graph's with `--graph`). |
+| `mapatlas view <atlas> --geo <file> [--key <columns>] [--serve]` | show the maps one at a time in a web page, stepped with the keyboard: written to a file, or served while the atlas is read |
+| `mapatlas movie <atlas> --geo <file> [--key <columns>] [-o <out.mp4>]` | make a movie of the maps, one map per frame |
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for full option details.
 

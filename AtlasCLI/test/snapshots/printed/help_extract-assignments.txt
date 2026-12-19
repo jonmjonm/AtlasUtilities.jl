@@ -14,9 +14,14 @@ Args
 
 Options
 
-  --graph <graph.json>                                      dual-graph JSON whose finest units (per the levels in
-                                                            graph parameter of the atlas) become the columns, e.g.
+  --graph <graph.json>                                      dual-graph JSON whose finest units become the columns, e.g.
                                                             every precinct, including those in counties never split.
+
+  --node-col <columns>                                      with --graph, the column or columns of the graph
+                                                            that the node names of the atlas use, comma separated,
+                                                            coarsest first, such as county,prec_id (default:
+                                                            the ones the atlas records, levels in graph in
+                                                            mapatlas info).
 
 
 
