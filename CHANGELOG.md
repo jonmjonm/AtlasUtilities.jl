@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-19
+
+**Changed values:** with two key columns (a config with two `geo_units`), `get_log_spanning_trees` and
+`get_log_spanning_forests` now give a different, smaller count; see Changed below. Do not mix values computed by
+0.5.2 and 0.5.3 for such an atlas. With one key column nothing changes.
+
+The command-line changes are in AtlasCLI 0.1.1, which needs this version.
+
 ### Added
 
 - Writers on multiscale atlases without a config file: `--node-col county,prec_id` (`mapatlas add`, and `--add` of
