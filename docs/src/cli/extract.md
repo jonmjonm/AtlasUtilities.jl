@@ -142,7 +142,8 @@ components is written joined with `:` (e.g. `MECKLENBURG:052`), as `list-nodes`
 does. Which units become columns:
 
 - With `--graph <graph.json>`, the dual graph's finest units, read with the
-  atlas's `levels in graph` parameter (as `mapatlas relabel` does). This is the true
+  atlas's `levels in graph` parameter (as `mapatlas relabel` does), or for an atlas
+  without one with the columns given by `--node-col county,prec_id`. This is the true
   finest scale: every precinct, including those in counties that no map splits.
 
   ```bash

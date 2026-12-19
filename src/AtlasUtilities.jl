@@ -26,6 +26,7 @@ include("threading.jl")
 include("output.jl")         # writing outputs under a temporary name, moved into place on success
 include("info.jl")
 include("nodes.jl")
+include("keycolumns.jl")     # the columns of the districting keys: recorded in the atlas, or given
 include("relabel.jl")
 include("clean.jl")           # cleanAtlas: an atlas without the personal information in its header
 include("writers.jl")       # CycleWalk writers: declared here, defined in ext/AtlasUtilitiesCycleWalkExt

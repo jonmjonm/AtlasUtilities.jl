@@ -9,6 +9,10 @@
 - The key columns may be left out when the atlas records them (`levels in graph` in `mapatlas info`): `mapatlas add`,
   `--add` and `addMapData` read them from the atlas, and `WriterSet` and `loadGraph` from a new `atlas` keyword.
   `--node-col` and a config's `geo_units` still win, with a warning if they differ from the recorded ones.
+- `mapatlas view` and `mapatlas movie` no longer need `--key` when the atlas records its key columns and the geometry
+  has columns of the same names; likewise `key` in `writeAtlasViewer`, `serveAtlasViewer` and `writeAtlasMovie`.
+- `--node-col` in `mapatlas relabel` and `mapatlas extract-assignments`, and `node_col` in `relabelAtlas`,
+  `extractAssignments` and `assignmentMatrix`, to use a graph with an atlas that does not record its key columns.
 - `get_log_spanning_trees_flat`, `get_log_spanning_forests_flat` and `get_log_linking_edges_flat`: the counts on the
   graph of the finest units, as CycleWalk makes them, whatever the key columns.
 

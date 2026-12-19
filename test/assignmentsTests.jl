@@ -120,9 +120,9 @@ readlines_(path) = filter(!isempty, split(read(path, String), '\n'))
         g = joinpath(dir, "g.json")
         write(g, """{"nodes":[{"id":0,"prec":"a"},{"id":1,"prec":"b"}],"adjacency":[[],[]]}""")
         e1 = try extractAssignments(path; graph = g, compress = false); nothing catch e; e end
-        @test e1 isa ErrorException && startswith(e1.msg, "extractAssignments: a graph was given")
+        @test e1 isa ErrorException && startswith(e1.msg, "extractAssignments: the atlas does not record")
         e2 = try assignmentMatrix(path; graph = g); nothing catch e; e end
-        @test e2 isa ErrorException && startswith(e2.msg, "assignmentMatrix: a graph was given")
+        @test e2 isa ErrorException && startswith(e2.msg, "assignmentMatrix: the atlas does not record")
     end
 
     # A multiscale atlas: X split in m2 only, Y split in m1 only, Z never split.

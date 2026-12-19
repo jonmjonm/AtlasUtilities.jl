@@ -146,8 +146,18 @@ function viewerInputs(atlas, geometry; key, county_column, key_join, align, call
     align in (:previous, :first, :none) || error("$caller: align = $(repr(align)) must be previous, first or none.")
     isfile(atlas) || error("$caller: \"$atlas\" does not exist.")
     geometry isa ViewerGeometry && return geometry
-    isgiven(key) || error("$caller: key = is needed, naming the column(s) of the geometry that match the atlas.")
-    return loadViewerGeometry(geometry; key, county_column, key_join)
+    isgiven(key) && return loadViewerGeometry(geometry; key, county_column, key_join)
+    recorded = join(atlasLevels(atlas), ",")
+    isempty(recorded) && error("$caller: key = is needed, naming the column(s) of the geometry that match the atlas: " *
+                               "the atlas does not record its \"$LEVELS_KEY\".")
+    try
+        return loadViewerGeometry(geometry; key = recorded, county_column, key_join)
+    catch e
+        # The geometry may name these columns differently from the graph the atlas was made on.
+        e isa ErrorException && startswith(e.msg, "loadViewerGeometry: key = ") || rethrow()
+        error(e.msg, " The atlas records its key columns as \"", recorded, "\"; pass key = with the geometry's names " *
+              "for them.")
+    end
 end
 
 """
@@ -160,7 +170,8 @@ Write `out`, a self-contained HTML page that shows the maps of the atlas `atlas`
 keyboard (press `?` in the page for the keys). Opening it needs a web browser only.
 
 `geometry` is a shapefile or a node-link graph with positions, read with [`loadViewerGeometry`](@ref) using `key`
-(required then), `county_column` and `key_join`; or a [`ViewerGeometry`](@ref) already loaded.
+`county_column` and `key_join`; or a [`ViewerGeometry`](@ref) already loaded. Without `key`, the geometry's columns are taken to have the names the atlas
+records as its `"levels in graph"`; give it if they differ, or if the atlas does not record them.
 
 The maps shown are every `every`-th one of `range` (all by default). The step is raised as needed to show at most
 `max_maps` (0: no limit). District numbers are matched with the Hungarian algorithm to the previous map shown

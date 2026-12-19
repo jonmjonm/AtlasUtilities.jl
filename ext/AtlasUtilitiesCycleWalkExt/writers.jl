@@ -250,16 +250,10 @@ function resolveGraphSpec(caller::AbstractString = "loadGraph";
                            "whose [plans] has map_file.")
     isempty(pc)   && error("$caller: no population column; pass pop_col = <column>, or [plans].pop_col in " *
                            "the config.")
-    recorded = isgiven(atlas) ? atlasLevels(atlas) : String[]
-    if isempty(levels)
-        isempty(recorded) && error("$caller: no node column" *
-                                   (isgiven(atlas) ? ", and the atlas does not record its \"$LEVELS_KEY\"" : "") *
-                                   "; pass node_col = <column>, or [plans].geo_units in the config.")
-        levels = recorded
-    elseif !isempty(recorded) && levels != recorded
-        @warn "Using the key columns given, $(join(levels, ", ")); the atlas records its \"$LEVELS_KEY\" as " *
-              "$(join(recorded, ", "))."
-    end
+    levels = chooseLevels(levels, isgiven(atlas) ? atlasLevels(atlas) : String[])
+    isempty(levels) && error("$caller: no node column" *
+                             (isgiven(atlas) ? ", and the atlas does not record its \"$LEVELS_KEY\"" : "") *
+                             "; pass node_col = <column>, or [plans].geo_units in the config.")
     any(isempty, levels) && error("$caller: node_col = $(repr(levels)) names an empty column.")
 
     # Make sure the graph keeps the columns the reconstruction and functions need.
@@ -269,21 +263,6 @@ function resolveGraphSpec(caller::AbstractString = "loadGraph";
     bc !== nothing && push!(nd, bc)
 
     return GraphSpec(path, pc, levels, ac, bc, ec, nd)
-end
-
-"The atlas param that names the columns its districting keys use, coarsest first."
-const LEVELS_KEY = "levels in graph"
-
-"""
-    atlasLevels(path) -> Vector{String}
-
-The key columns the atlas at `path` records in its header (`LEVELS_KEY`), or none if it does not: those CycleWalk
-wrote before it recorded them. Reads no maps.
-"""
-function atlasLevels(path::AbstractString)
-    levels = openAtlas(a -> get(a.atlasParam, LEVELS_KEY, nothing), String(path))
-    levels === nothing && return String[]
-    return levels isa AbstractString ? [String(levels)] : String.(levels)
 end
 
 """

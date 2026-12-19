@@ -27,7 +27,8 @@
 struct NodeSetChanged <: Exception end
 
 """
-    assignmentMatrix(Atlas1; graph = nothing, progress = false, cores = Threads.nthreads(), log_weights = false)
+    assignmentMatrix(Atlas1; graph = nothing, node_col = nothing, progress = false, cores = Threads.nthreads(),
+                     log_weights = false)
         -> (names, weights, units, unitNames, districts, weightScale)
 
 Every map's district assignment in atlas `Atlas1`, as data: `districts[i, j]` is the district number of unit `j`
@@ -38,7 +39,8 @@ key's components joined by `:`). `weights` are as the atlas records them; `weigh
 see [`mapWeightScale`](@ref)).
 
 The units are those of `mapatlas extract-assignments`: the finest units of the dual graph `graph` if given (read
-with the atlas's "levels in graph" parameter); else the first map's nodes when every map has the same ones; else,
+with the key columns the atlas records as its "levels in graph", or with `node_col`, a column or a vector of them,
+coarsest first, which wins, with a warning if it is not what the atlas records); else the first map's nodes when every map has the same ones; else,
 for a multiscale atlas, the finest regions seen anywhere in it (reading the atlas a second time). A unit's
 district in a map is that of the map's longest key covering it: the unit itself, or the region (e.g. a whole
 county) that contains it. Errors name the map and node when a map covers some unit with no key, or has a key
@@ -48,12 +50,12 @@ The matrix holds `8 * maps * units` bytes (e.g. 800 MB for 100,000 maps of 1,000
 progress bar. An atlas with no maps gives empty results.
 """
 function assignmentMatrix(Atlas1::AbstractString; graph::Union{AbstractString,Nothing} = nothing,
-                          progress::Bool = false, cores::Int = Threads.nthreads(), log_weights::Bool = false)
+                          node_col::OptColumns = nothing, progress::Bool = false, cores::Int = Threads.nthreads(), log_weights::Bool = false)
     scale = openAtlas(String(Atlas1)) do a
         mapWeightScale(a; log_weights, caller = "assignmentMatrix")
     end
     names, weights, rows = String[], Float64[], Vector{Int}[]
-    result = eachAssignmentRow(String(Atlas1); caller = "assignmentMatrix", graph = graph, progress = progress,
+    result = eachAssignmentRow(String(Atlas1); caller = "assignmentMatrix", graph, node_col, progress,
                                cores = cores,
                                start = units -> (empty!(names); empty!(weights); empty!(rows)),
                                render = (name, weight, districts) -> (name, weight, districts),
@@ -68,12 +70,13 @@ function assignmentMatrix(Atlas1::AbstractString; graph::Union{AbstractString,No
 end
 
 """
-    extractAssignments(atlas, outpath = nothing; graph = nothing, compress = true, force = false,
+    extractAssignments(atlas, outpath = nothing; graph = nothing, node_col = nothing, compress = true, force = false,
                        cores = Threads.nthreads(), progress = false, keep_partial = false)
         -> (path, nmaps, units, scale) or nothing
 
 Write one wide CSV of the district assignments of every map of the atlas at `atlas`: one row per map (the map
-name, then each unit's district number in that map), with the units of [`assignmentMatrix`](@ref) as columns.
+name, then each unit's district number in that map), with the units of [`assignmentMatrix`](@ref) as columns
+(`graph` and `node_col` are as there).
 `outpath` defaults to the atlas path minus its extension plus `-assignments.csv.gz` (`.csv` with
 `compress = false`); a given `outpath` is compressed or not by its own extension. An existing file is kept, and
 `nothing` returned, unless `force = true`. `progress` shows a progress bar.
@@ -87,7 +90,7 @@ columns (`nothing` when they are simply the maps' nodes). An atlas with no maps 
 `nmaps = 0`.
 """
 function extractAssignments(atlas::AbstractString, outpath::Union{Nothing,AbstractString} = nothing;
-                            graph::Union{AbstractString,Nothing} = nothing,
+                            graph::Union{AbstractString,Nothing} = nothing, node_col::OptColumns = nothing,
                             compress::Bool = true, force::Bool = false,
                             cores::Int = Threads.nthreads(), progress::Bool = false, keep_partial::Bool = false)
     Atlas1 = String(atlas)
@@ -107,7 +110,7 @@ function extractAssignments(atlas::AbstractString, outpath::Union{Nothing,Abstra
     end
     local result
     try
-        result = eachAssignmentRow(Atlas1; caller = "extractAssignments", graph = graph, progress = progress,
+        result = eachAssignmentRow(Atlas1; caller = "extractAssignments", graph, node_col, progress,
                                    cores = cores, start = start,
                                    render = (name, _, districts) -> csvcell(name) * "," * join(districts, ",") * "\n",
                                    consume = row -> write(io, row))
@@ -123,7 +126,7 @@ function extractAssignments(atlas::AbstractString, outpath::Union{Nothing,Abstra
 end
 
 """
-    eachAssignmentRow(Atlas1; caller, graph, progress, cores, start, render, consume)
+    eachAssignmentRow(Atlas1; caller, graph, node_col, progress, cores, start, render, consume)
         -> (units, nmaps, scale) or nothing
 
 Read every map of `Atlas1` and produce each one's districts, one per unit (the units of `assignmentMatrix`;
@@ -134,9 +137,11 @@ whose node set differs; `start` is then called again with the finest regions as 
 again. Returns the units, the number of maps and a description of the columns (`nothing` when they are simply
 the maps' nodes), or `nothing` for an atlas with no maps.
 """
-function eachAssignmentRow(Atlas1::String; caller::String, graph::Union{AbstractString,Nothing}, progress::Bool,
-                           cores::Int,
+function eachAssignmentRow(Atlas1::String; caller::String, graph::Union{AbstractString,Nothing},
+                           node_col::OptColumns, progress::Bool, cores::Int,
                            start, render, consume)
+    isgiven(node_col) && graph === nothing &&
+        error("$caller: node_col = names columns of a graph; give graph = <graph.json> too.")
     atlas = openAtlas(smartOpen(Atlas1, "r"))
     if eof(atlas)
         close(atlas)
@@ -151,9 +156,7 @@ function eachAssignmentRow(Atlas1::String; caller::String, graph::Union{Abstract
     pass(districtsOf, units) = (start(units); readAssignmentRows(districtsOf, render, consume, Atlas1, progress, cores))
 
     if graph !== nothing
-        levels = get(params, "levels in graph", nothing)
-        levels === nothing && error("$caller: a graph was given, but the atlas has no \"levels in graph\" " *
-                                    "parameter to say which graph attributes its node keys are.")
+        levels = graphLevels(params, node_col, caller)
         units = sort!(unique(loadHierarchy(graph, levels).finest); by = nodeIdString)
         known = regionsOf(units)
         source = "the graph $(basename(graph))"

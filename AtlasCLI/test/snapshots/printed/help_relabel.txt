@@ -23,13 +23,19 @@ Options
   --weight-population <pop.json>                            weight the alignment by population instead of raw node
                                                             counts. <pop.json> is a node-link JSON (often the
                                                             same file as graph) whose nodes carry a population
-                                                            attribute, named by --population-attr, and are
-                                                            keyed by the "levels in graph" param of the atlas.
-                                                            Requires --population-attr.
+                                                            attribute, named by --population-attr. Requires
+                                                            --population-attr.
 
   --population-attr <name>                                  the population attribute name on the nodes of
                                                             <pop.json> (e.g. pop2020cen). Required
                                                             by --weight-population.
+
+  --node-col <columns>                                      the column or columns of graph and
+                                                            <pop.json> that the node names of the atlas use,
+                                                            comma separated, coarsest first, such as
+                                                            county,prec_id (default: the ones the atlas
+                                                            records, levels in graph in mapatlas
+                                                            info).
 
 
 

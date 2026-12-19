@@ -39,7 +39,7 @@ districting key tuples in the atlas.
 """
 function loadHierarchy(jsonPath::AbstractString, levels)
     levs = String.(levels)
-    finest = Tuple{Vararg{String}}[keyOf(node, levs) for node in readNodeLinkJSON(jsonPath)]
+    finest = Tuple{Vararg{String}}[keyOf(node, levs) for node in checkColumns(readNodeLinkJSON(jsonPath), levs, jsonPath)]
     return Hierarchy(levs, finest)
 end
 
@@ -53,6 +53,16 @@ end
 """The finest-unit key tuple of a node-link JSON node, per the given level names."""
 keyOf(node, levs) = Tuple(jsonKeyString(node[l]) for l in levs)
 
+"An error meant for the user if some node of the graph JSON `jsonPath` lacks one of the columns `levs`."
+function checkColumns(nodes, levs, jsonPath)
+    for l in levs
+        all(n -> haskey(n, l), nodes) ||
+            error("the nodes of \"$(basename(jsonPath))\" do not all have the node column \"$l\", one of the atlas's " *
+                  "key columns ($(join(levs, ", "))).")
+    end
+    return nodes
+end
+
 """
     loadPopulation(jsonPath, levels, attr) -> Dict{Tuple{Vararg{String}}, Int}
 
@@ -64,7 +74,7 @@ that node's population, read from the JSON attribute named `attr`
 function loadPopulation(jsonPath::AbstractString, levels, attr::AbstractString)
     levs = String.(levels)
     return Dict{Tuple{Vararg{String}},Int}(
-        keyOf(node, levs) => Int(node[attr]) for node in readNodeLinkJSON(jsonPath)
+        keyOf(node, levs) => Int(node[attr]) for node in checkColumns(readNodeLinkJSON(jsonPath), levs, jsonPath)
     )
 end
 
@@ -230,7 +240,7 @@ end
 # ---------------------------------------------------------------------------
 
 """
-    relabelAtlas(src, dst; graph = nothing, first_map = false, population_file = nothing,
+    relabelAtlas(src, dst; graph = nothing, node_col = nothing, first_map = false, population_file = nothing,
                  population_attr = nothing, cores = Threads.nthreads(), progress = false, keep_partial = false)
         -> Int
 
@@ -242,7 +252,11 @@ threads Julia was started with, so a single thread runs serially. `dst` is writt
 
 `population_file`/`population_attr`, if given, weight the alignment by population instead of raw node counts:
 `population_file` is a node-link JSON (often the same file as `graph`) whose nodes carry a population attribute
-named `population_attr` (e.g. `"pop2020cen"`), keyed by the atlas's `"levels in graph"` param.
+named `population_attr` (e.g. `"pop2020cen"`).
+
+The nodes of `graph` and `population_file` are matched to the atlas's by the columns it records as its
+`"levels in graph"`. For an atlas that does not record them, give `node_col`: the column, or the vector of them,
+coarsest first (`["county", "prec_id"]`). Given columns win, with a warning if they are not the recorded ones.
 
 `progress` shows a progress bar with the running mean achieved Hamming distance -- the distance between each map
 and the reference it was just aligned to, after relabeling -- as a diagnostic on alignment quality. It is
@@ -253,10 +267,13 @@ in `src`, whose error gives its line) leaves an existing `dst` as it was; `dst` 
 `keep_partial`, what a failed run wrote is kept as `<dst>.incomplete...` (e.g. `out.incomplete.jsonl.gz`).
 """
 function relabelAtlas(src::AbstractString, dst::AbstractString;
-                      graph::Union{AbstractString,Nothing} = nothing, first_map::Bool = false,
+                      graph::Union{AbstractString,Nothing} = nothing, node_col::OptColumns = nothing,
+                      first_map::Bool = false,
                       population_file::Union{AbstractString,Nothing} = nothing,
                       population_attr::Union{AbstractString,Nothing} = nothing,
                       cores::Int = Threads.nthreads(), progress::Bool = false, keep_partial::Bool = false)
+    isgiven(node_col) && graph === nothing && population_file === nothing &&
+        error("relabelAtlas: node_col = names columns of a graph; give the graph or population_file = too.")
     # dst is written under a temporary name and moved into place only once every map is written (see
     # `writeReplacing`), so a failed run leaves no partial atlas; and dst may be src.
     return writeReplacing(String(dst); keep_partial, input = String(src), caller = "relabelAtlas") do tmp
@@ -278,23 +295,17 @@ function relabelAtlas(src::AbstractString, dst::AbstractString;
             fv = atlas.formatVersion    # dst copies src's header, so its maps must be in the same version
             d = Int(atlas.atlasParam["districts"])
 
+            levels = graph === nothing && population_file === nothing ? String[] :
+                     graphLevels(atlas.atlasParam, node_col, "relabelAtlas")
+
             # Build the hierarchy only when a dual-graph JSON was supplied.
-            h = nothing
-            if graph !== nothing
-                levels = get(atlas.atlasParam, "levels in graph", nothing)
-                levels === nothing && error("relabelAtlas: a dual-graph JSON was given but the atlas has no " *
-                                            "\"levels in graph\" param to interpret it.")
-                h = loadHierarchy(graph, levels)
-            end
+            h = graph === nothing ? nothing : loadHierarchy(graph, levels)
 
             # Load population weights only when requested.
             pop = nothing
             if population_file !== nothing
                 population_attr === nothing &&
                     error("relabelAtlas: population_file = needs population_attr = <name>, the population attribute.")
-                levels = get(atlas.atlasParam, "levels in graph", nothing)
-                levels === nothing && error("relabelAtlas: population_file = was given but the atlas has no " *
-                                            "\"levels in graph\" param to interpret its node keys.")
                 pop = loadPopulation(population_file, levels, population_attr)
             end
 

@@ -285,6 +285,7 @@ include("jsonTests.jl")
 include("partialOutputTests.jl")
 include("viewerTests.jl")      # loads Shapefile, switching on its extension
 include("movieTests.jl")
+include("keyColumnsTests.jl")
 include("aquaTests.jl")
 
 @testset "the library tests ran without CycleWalk" begin
