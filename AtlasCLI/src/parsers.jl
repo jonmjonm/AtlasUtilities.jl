@@ -47,6 +47,19 @@ Parse the `--node-data` argument, a comma-separated list of node attributes; emp
 """
 parseNodeData(s::AbstractString) = isempty(s) ? String[] : String.(strip.(split(s, ',')))
 
+"""
+    parseNodeCol(s) -> Vector{String}
+
+Parse the `--node-col` argument: one column, or a multiscale atlas's key columns separated by commas, coarsest
+first; empty input gives none.
+"""
+function parseNodeCol(s::AbstractString)
+    isempty(s) && return String[]
+    cols = String.(strip.(split(s, ',')))
+    any(isempty, cols) && error("node columns \"$s\" (--node-col) name an empty column.")
+    return cols
+end
+
 "`--range a:b` as a range of map numbers, or `nothing` when not given."
 function parseMapRange(s::AbstractString)
     isempty(s) && return nothing

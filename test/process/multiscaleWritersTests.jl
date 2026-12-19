@@ -1,0 +1,141 @@
+# Writers on a multiscale atlas, whose keys are whole counties or precincts within counties. Every value is checked
+# against the same maps written as a one-level atlas, with one key column that names each precinct.
+
+using Test
+using AtlasIO
+using AtlasUtilities: WriterSet, computeWriters, addMapData, loadGraph, listWriters
+import CycleWalk
+using .CWExt: KeyedGraph, nodeToDist, hasFastMethod
+
+const MS_LEVELS = ["county", "prec"]
+const MS_VOTES = [("D", "R")]
+
+"""
+A 4x4 grid whose quadrants are the counties A-D, each with precincts "1"-"4", written to `path`. The column `unit`
+names each node once, e.g. "A/1".
+"""
+function writeGridGraph(path)
+    id(r, c) = 4r + c
+    nodes, adjacency = String[], String[]
+    for r in 0:3, c in 0:3
+        county, prec = 'A' + 2 * (r ÷ 2) + c ÷ 2, 2 * (r % 2) + c % 2 + 1
+        border = (r in (0, 3)) + (c in (0, 3))
+        push!(nodes, """{"id":$(id(r, c)),"county":"$county","prec":"$prec","unit":"$county/$prec","pop":1,
+                         "area":$(1 + 0.1r),"border":$(border).0,"D":$(10 + 3r + c),"R":$(12 + c * c)}""")
+        nbrs = [(r + a, c + b) for (a, b) in ((-1, 0), (1, 0), (0, -1), (0, 1)) if r + a in 0:3 && c + b in 0:3]
+        push!(adjacency, "[" * join(("""{"id":$(id(x...)),"length":1.0}""" for x in nbrs), ",") * "]")
+    end
+    write(path, """{"directed":false,"multigraph":false,"graph":[],"nodes":[$(join(nodes, ","))],
+                    "adjacency":[$(join(adjacency, ","))]}""")
+    return path
+end
+
+"The finest units of the grid: (county, prec)."
+const MS_UNITS = [(string(c), string(p)) for c in 'A':'D' for p in 1:4]
+
+"Map `m` with a key `(unit,)` for each precinct, in place of its multiscale keys."
+oneLevel(m) = Map(m.name, Districting(("$(c)/$(p)",) => (haskey(m.districting, (c, p)) ? m.districting[(c, p)] :
+                                                        m.districting[(c,)]) for (c, p) in MS_UNITS),
+                  m.weight, m.data)
+
+@testset "writers on a multiscale atlas" begin
+    dir = mktempdir()
+    graph = writeGridGraph(joinpath(dir, "grid.json"))
+    ms(name, pairs...) = Map(name, Districting(pairs...), 1, Dict{String,Any}())
+    maps = [ms("whole", ("A",) => 3, ("B",) => 1, ("C",) => 2, ("D",) => 2),            # counties only
+            ms("split", ("A",) => 2, ("B", "1") => 2, ("B", "2") => 1, ("B", "3") => 2, # county B is split
+               ("B", "4") => 1, ("C",) => 3, ("D",) => 3),
+            ms("fine", (u => (u[1] in ("A", "B") ? 1 : u[1] == "C" ? 3 : 2) for u in MS_UNITS)...)]  # precincts only
+    flatMaps = oneLevel.(maps)
+    cols = (graph = graph, pop_col = "pop", area_col = "area", border_col = "border", edge_perimeter_col = "length")
+    set(names, node_col) = WriterSet(names; node_col, vote_cols = MS_VOTES, cols...)
+    quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger())      # without the flat-count warning
+    isSlow(n) = !startswith(n, "get_partisan") && !hasFastMethod(getfield(CycleWalk, Symbol(n)))
+    # These describe the random spanning trees the partition draws, not the districting, or are not numbers.
+    notNumbers = ["get_diameters", "get_neighbor_lists", "get_district_quotient_graph", "get_log_district_trees_data"]
+
+    @testset "every writer gives what it gives on the one-level atlas" begin
+        for name in listWriters()
+            a, b = quietly(() -> set([name], MS_LEVELS)), set([name], "unit")
+            for (m, f) in zip(maps, flatMaps)
+                x, y = computeWriters(a, m), computeWriters(b, f)
+                @test keys(x) == keys(y)
+                name in notNumbers || @test sameResults(x, y)
+            end
+        end
+        @test count(isSlow, listWriters()) > 0       # both paths were exercised
+    end
+
+    @testset "the fast and the general paths agree" begin
+        fast = ["get_isoperimetric_scores", "get_partisan_margins", "get_partisan_seats", "get_log_spanning_trees"]
+        a, b = quietly(() -> set(fast, MS_LEVELS)), quietly(() -> set([fast; "get_cut_edge_sum"], MS_LEVELS))
+        @test a.treeless && !b.treeless
+        for m in maps
+            x, y = computeWriters(a, m), computeWriters(b, m)
+            @test all(closeTo(x[f], y[f]; rtol = 1e-12) for f in keys(x))
+        end
+    end
+
+    @testset "values worked out by hand" begin
+        r = computeWriters(set(["get_cut_edge_sum", "get_isoperimetric_scores"], MS_LEVELS), maps[1])
+        @test r["get_cut_edge_sum"] == 6             # A-B 2, A-C 2, B-D 2
+        trees = computeWriters(quietly(() -> set(["get_log_spanning_trees"], MS_LEVELS)), maps[1])
+        @test trees["get_log_spanning_trees"][[1, 3]] ≈ fill(log(4), 2)          # a 2x2 square has 4 spanning trees
+        @test trees["get_log_spanning_trees"][2] ≈ log(56)                       # the 2x4 grid: 56
+    end
+
+    @testset "nodeToDist: the finer key wins, and an uncovered unit is an error" begin
+        g = KeyedGraph(loadGraph(; node_col = MS_LEVELS, cols...))
+        _, n2d, d = nodeToDist(g, ms("both", ("A", "1") => 2, ("A",) => 1, ("B",) => 1, ("C",) => 1, ("D",) => 1))
+        @test d == 2 && findall(==(2), n2d) == [1]
+        @test_throws "is not covered by any node in the map" nodeToDist(g, ms("hole", ("A",) => 1, ("B",) => 1))
+    end
+
+    @testset "the graph is not changed, and loadGraph keeps its levels" begin
+        ws = set(["get_cut_edge_sum"], MS_LEVELS)
+        @test ws.graph.levels == MS_LEVELS
+        again = WriterSet(ws.graph, ws.writers, ws.treeless, ws.graphPath)     # from the graph itself
+        @test computeWriters(again, maps[2]) == computeWriters(ws, maps[2])
+        @test all(a -> issubset(keys(a), ["county", "prec", "pop", "area", "border", "D", "R"]),
+                  ws.graph.graphs_by_level[end].node_attributes)
+    end
+
+    @testset "addMapData: a multiscale atlas, serial and threaded; keys stay multiscale" begin
+        src = joinpath(dir, "src.jsonl")
+        io = smartOpen(src, "w")
+        newAtlas(io, AtlasHeader("t", Dict{String,Any}, Dict{String,Any}),
+                 Dict{String,Any}("districts" => 3, "levels in graph" => MS_LEVELS))
+        foreach(m -> addMap(io, m), maps)
+        close(io)
+        names = ["get_cut_edge_sum", "get_partisan_seats"]
+        for cores in (1, 4)
+            dst = joinpath(dir, "dst$cores.jsonl")
+            @test addMapData(src, dst, names; cores, node_col = MS_LEVELS, vote_cols = MS_VOTES, cols...) == 3
+            for (m, w) in zip(mapsIn(dst), maps)
+                @test m.districting == w.districting && haskey(m.data, "get_partisan_seats_D_R")
+            end
+            @test first(mapsIn(dst)).data["get_cut_edge_sum"] == 6
+        end
+    end
+
+    @testset "columns that do not name the nodes: a clear error" begin
+        message(f) = try f(); "" catch e; e isa ErrorException ? e.msg : rethrow() end
+        msg = message(() -> set(["get_cut_edge_sum"], "prec"))
+        @test startswith(msg, "WriterSet: node_col = \"prec\" does not identify the nodes of \"grid.json\": 4 nodes")
+        @test occursin("node_col = [\"county\", \"prec\"]", msg)
+        @test startswith(message(() -> loadGraph(; node_col = "prec", cols...)), "loadGraph: ")
+        msg = message(() -> set(["get_cut_edge_sum"], ["county", "pop"]))
+        @test occursin("node_col = [\"county\", \"pop\"]", msg) && occursin("together they must name", msg)
+        @test occursin("node column \"nope\"", message(() -> set(["get_cut_edge_sum"], ["county", "nope"])))
+        @test occursin("empty column", message(() -> set(["get_cut_edge_sum"], ["county", ""])))
+        @test occursin("no node column", message(() -> set(["get_cut_edge_sum"], String[])))
+    end
+
+    @testset "counts that ignore the levels: one warning, only with several levels" begin
+        @test_logs (:warn, r"^get_log_spanning_forests, get_log_linking_edges: .*county, prec") begin
+            set(["get_log_spanning_forests", "get_cut_edge_sum", "get_log_linking_edges"], MS_LEVELS)
+        end
+        @test_logs set(["get_cut_edge_sum", "get_log_district_trees"], MS_LEVELS)
+        @test_logs set(["get_log_spanning_forests"], "unit")
+    end
+end

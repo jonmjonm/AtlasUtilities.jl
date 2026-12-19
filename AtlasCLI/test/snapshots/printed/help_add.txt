@@ -28,7 +28,9 @@ Options
 
   --pop-col <col>                                           population column.
 
-  --node-col <col>                                          node id column (the districting key column).
+  --node-col <cols>                                         node id column (the districting key column), or for a
+                                                            multiscale atlas all of its key columns, coarsest first,
+                                                            separated by commas (e.g. county,prec_id).
 
   --area-col <col>                                          node area column.
 

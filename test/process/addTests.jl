@@ -11,7 +11,7 @@ import CycleWalk
 using AtlasUtilities: addMapData, loadGraph, listWriterDetails
 # The writer internals live in the CycleWalk extension, loaded by `import CycleWalk` above.
 const CWExt = Base.get_extension(AtlasUtilities, :AtlasUtilitiesCycleWalkExt)
-using .CWExt: resolveFunctions, resolveGraphSpec, writeHeaderWithProvenance, GraphSpec, buildGraph,
+using .CWExt: resolveFunctions, resolveGraphSpec, writeHeaderWithProvenance, GraphSpec, buildGraph, KeyedGraph,
               evalWriters, evalWritersTreeless, evalWritersLCP, allTreeless, hasFastMethod, voteColumns,
               cycleWalkWriterNames, PARTISAN_WRITERS, smokeTestPartition, writerWorks
 
@@ -272,10 +272,10 @@ rgs(; kw...) = resolveGraphSpec("test"; kw...)
             @info "CycleWalk lacks the partition-free writer methods; skipping " *
                   "fast==LCP value checks (all writers route to the LinkCutPartition path)."
         else
-            g = loadGraph(graph = graph, pop_col = "POP20", node_col = "NAME",
-                          area_col = "area", border_col = "border_length",
-                          edge_perimeter_col = "length",
-                          node_data = ["COUNTY", "NAME", "POP20", "area", "border_length"])
+            g = KeyedGraph(loadGraph(graph = graph, pop_col = "POP20", node_col = "NAME",
+                                     area_col = "area", border_col = "border_length",
+                                     edge_perimeter_col = "length",
+                                     node_data = ["COUNTY", "NAME", "POP20", "area", "border_length"]))
             maps = readall(joinpath(@__DIR__, "..", "..", "examples", "cycleWalk_ct_slice.jsonl.gz"))
             @test length(maps) >= 40
             for m in maps

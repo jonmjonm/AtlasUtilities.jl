@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### Added
+
+- Writers on multiscale atlases without a config file: `--node-col county,prec_id` (`mapatlas add`, and `--add` of
+  the two extract commands), or `node_col = ["county", "prec_id"]` in `WriterSet`, `addMapData` and `loadGraph`.
+- A warning when `get_log_spanning_trees`, `get_log_spanning_forests` or `get_log_linking_edges` is computed with
+  several key columns: the writers ignore the levels, so the value is not the one a multiscale sampler records.
+
+### Changed
+
+- The fast writers look up each map's districts with an index built once per run, so they take less time per map.
+- Key columns that do not name each node of the graph once, or are missing from it, are now reported by name, in
+  place of `AssertionError: false` from MetropolizedForestRecom.
+
+### Fixed
+
+- The writers without a fast method (`get_cut_edge_sum`, `get_isoperimetric_score`, `get_log_linking_edges`, ...)
+  failed on every multiscale atlas, with an `AssertionError`.
+
 ## [0.5.2] - 2026-12-14
 
 ### Changed
