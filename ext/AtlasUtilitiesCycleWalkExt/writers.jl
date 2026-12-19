@@ -181,21 +181,24 @@ end
 
 """
     resolveGraphSpec(caller; config, graph, pop_col, node_col, area_col, border_col,
-                     edge_perimeter_col, node_data) -> GraphSpec
+                     edge_perimeter_col, node_data, atlas) -> GraphSpec
 
 Build the `GraphSpec` from an optional CycleWalk TOML `config` (its `[plans]`
 table: `map_directory`/`map_file`, `pop_col`, `geo_units`, `area_col`,
 `node_border_col`, `edge_perimeter_col`, `node_data`), then apply the keyword
 overrides -- any one given (not `nothing` or empty) replaces the corresponding TOML value, so the
 keywords can also stand alone with no TOML at all. `node_col` is one column or, for a multiscale atlas, a vector
-of them, coarsest first, like `geo_units`. `caller` names the function in the error messages.
+of them, coarsest first, like `geo_units`; without either, the columns are the ones the atlas `atlas` (a path)
+records, if it is given (see [`atlasLevels`](@ref)), and columns that differ from the recorded ones give a
+warning. `caller` names the function in the error messages.
 """
 function resolveGraphSpec(caller::AbstractString = "loadGraph";
                           config::OptString = nothing, graph::OptString = nothing,
                           pop_col::OptString = nothing, node_col::OptColumns = nothing,
                           area_col::OptString = nothing, border_col::OptString = nothing,
                           edge_perimeter_col::OptString = nothing,
-                          node_data::AbstractVector{<:AbstractString} = String[])
+                          node_data::AbstractVector{<:AbstractString} = String[],
+                          atlas::OptString = nothing)
     path = ""
     pc = ""
     levels = String[]
@@ -232,8 +235,16 @@ function resolveGraphSpec(caller::AbstractString = "loadGraph";
                            "whose [plans] has map_file.")
     isempty(pc)   && error("$caller: no population column; pass pop_col = <column>, or [plans].pop_col in " *
                            "the config.")
-    isempty(levels) && error("$caller: no node column; pass node_col = <column>, or [plans].geo_units in " *
-                             "the config.")
+    recorded = isgiven(atlas) ? atlasLevels(atlas) : String[]
+    if isempty(levels)
+        isempty(recorded) && error("$caller: no node column" *
+                                   (isgiven(atlas) ? ", and the atlas does not record its \"$LEVELS_KEY\"" : "") *
+                                   "; pass node_col = <column>, or [plans].geo_units in the config.")
+        levels = recorded
+    elseif !isempty(recorded) && levels != recorded
+        @warn "Using the key columns given, $(join(levels, ", ")); the atlas records its \"$LEVELS_KEY\" as " *
+              "$(join(recorded, ", "))."
+    end
     any(isempty, levels) && error("$caller: node_col = $(repr(levels)) names an empty column.")
 
     # Make sure the graph keeps the columns the reconstruction and functions need.
@@ -243,6 +254,21 @@ function resolveGraphSpec(caller::AbstractString = "loadGraph";
     bc !== nothing && push!(nd, bc)
 
     return GraphSpec(path, pc, levels, ac, bc, ec, nd)
+end
+
+"The atlas param that names the columns its districting keys use, coarsest first."
+const LEVELS_KEY = "levels in graph"
+
+"""
+    atlasLevels(path) -> Vector{String}
+
+The key columns the atlas at `path` records in its header (`LEVELS_KEY`), or none if it does not: those CycleWalk
+wrote before it recorded them. Reads no maps.
+"""
+function atlasLevels(path::AbstractString)
+    levels = openAtlas(a -> get(a.atlasParam, LEVELS_KEY, nothing), String(path))
+    levels === nothing && return String[]
+    return levels isa AbstractString ? [String(levels)] : String.(levels)
 end
 
 """
@@ -274,7 +300,8 @@ function checkNodeKeys(base::BaseGraph, spec::GraphSpec, caller::AbstractString)
     levels, file = spec.levels, basename(spec.path)
     for l in levels
         all(a -> haskey(a, l), base.node_attributes) ||
-            error("$caller: the nodes of \"$file\" do not all have the node column \"$l\".")
+            error("$caller: the nodes of \"$file\" do not all have the node column \"$l\"; pass " *
+                  "node_col = <column> with the graph's own name for it.")
     end
     counts = Dict{Tuple{Vararg{String}},Int}()
     for a in base.node_attributes
@@ -575,7 +602,7 @@ function WriterSet(functions::AbstractVector{<:AbstractString};
                    node_col::OptColumns = nothing, area_col::OptString = nothing, border_col::OptString = nothing,
                    edge_perimeter_col::OptString = nothing,
                    node_data::AbstractVector{<:AbstractString} = String[],
-                   vote_cols::AbstractVector = Tuple{String,String}[])
+                   vote_cols::AbstractVector = Tuple{String,String}[], atlas::OptString = nothing)
     isempty(functions) && error("WriterSet: no writer function names were given.")
     for p in vote_cols
         (p isa Tuple{AbstractString,AbstractString}) ||
@@ -583,7 +610,7 @@ function WriterSet(functions::AbstractVector{<:AbstractString};
     end
     writers = resolveFunctions(functions, vote_cols)
     spec = resolveGraphSpec("WriterSet"; config, graph, pop_col, node_col, area_col, border_col,
-                            edge_perimeter_col, node_data)
+                            edge_perimeter_col, node_data, atlas)
     union!(spec.node_data, Set(voteColumns(vote_cols)))      # the partisan writers read the vote columns
     treeless = allTreeless(writers)
     g = KeyedGraph(buildGraph(spec, "WriterSet"); general = !treeless)
@@ -724,5 +751,5 @@ function addMapData(src::AbstractString, dst::AbstractString,
                     functions::Union{AbstractString,AbstractVector{<:AbstractString}};
                     overwrite::Bool = false, progress::Bool = false, cores::Int = Threads.nthreads(),
                     keep_partial::Bool = false, kw...)
-    return addMapData(src, dst, WriterSet(functions; kw...); overwrite, progress, cores, keep_partial)
+    return addMapData(src, dst, WriterSet(functions; atlas = src, kw...); overwrite, progress, cores, keep_partial)
 end

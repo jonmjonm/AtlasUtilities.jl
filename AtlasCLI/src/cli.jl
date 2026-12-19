@@ -67,16 +67,16 @@ end
 printBoth(msg) = (println(msg); println(stderr, msg))
 
 """
-    cliWriterSet(functions; config, graph, pop_col, node_col, area_col, border_col, edge_perimeter_col,
+    cliWriterSet(functions, atlas; config, graph, pop_col, node_col, area_col, border_col, edge_perimeter_col,
                  node_data, vote_cols) -> WriterSet
 
 The `WriterSet` of `mapatlas add`'s arguments, or of `--add`: the writer names and every flag are strings as given
-on the command line (an empty flag is unset).
+on the command line (an empty flag is unset). Without `node_col`, the key columns are the ones `atlas` records.
 """
-cliWriterSet(functions::AbstractString; node_col::AbstractString = "", node_data::AbstractString = "",
-             vote_cols::AbstractString = "", kw...) =
+cliWriterSet(functions::AbstractString, atlas::AbstractString; node_col::AbstractString = "",
+             node_data::AbstractString = "", vote_cols::AbstractString = "", kw...) =
     WriterSet(parseFunctionNames(functions); node_col = parseNodeCol(node_col), node_data = parseNodeData(node_data),
-              vote_cols = parseVotePairs(vote_cols), kw...)
+              vote_cols = parseVotePairs(vote_cols), atlas, kw...)
 
 "Print what `extractScripts` did, as `mapatlas info --extract-script` reports it."
 function printExtracted(r)

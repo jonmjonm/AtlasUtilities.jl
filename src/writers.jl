@@ -6,7 +6,7 @@
 """
     WriterSet(functions; config = nothing, graph = nothing, pop_col = nothing, node_col = nothing,
               area_col = nothing, border_col = nothing, edge_perimeter_col = nothing, node_data = String[],
-              vote_cols = Tuple{String,String}[])
+              vote_cols = Tuple{String,String}[], atlas = nothing)
 
 CycleWalk writer functions ready to evaluate on maps with `computeWriters`, `addMapData`, `extractMapData` and
 `mapDataHistograms`, together with the dual graph they need, built once. `functions` is a vector of writer names
@@ -17,6 +17,10 @@ column the districting keys use, or for a multiscale atlas the vector of them, c
 `edge_perimeter_col`), and `node_data`, the node attributes to keep. The partisan writers (`get_partisan_margins`,
 `get_partisan_seats`) need `vote_cols`, a vector of `(votes1, votes2)` column pairs, e.g.
 `[("G20_PR_D", "G20_PR_R")]`; each pair gives a field `<writer>_<votes1>_<votes2>` (see `writerFields`).
+
+With `atlas`, the path of the atlas the writers are for, `node_col` may be left out when the atlas records its key
+columns (`"levels in graph"` in its header, which `atlasInfo` shows). Key columns given by `node_col` or `config`
+win, with a warning if they are not the recorded ones.
 
 The writers see only the graph of the finest units. For `get_log_spanning_trees`, `get_log_spanning_forests` and
 `get_log_linking_edges` that differs from what a multiscale sampler records under the same name, which counts only
@@ -60,7 +64,8 @@ end
 
 Add the values of the writers in `ws` (see [`WriterSet`](@ref)) to the data of every map in atlas `src`, writing
 the augmented atlas to `dst`, and return the number of maps written. The second form builds the `WriterSet` from
-the writer names `functions` and the graph keywords first. `dst`'s header is `src`'s, in the same format version,
+the writer names `functions` and the graph keywords first; `node_col` may be left out if `src` records its key
+columns, as with `WriterSet`'s `atlas`. `dst`'s header is `src`'s, in the same format version,
 with an `"added map data"` entry recording `"by": "addMapData"`, the AtlasUtilities version, the fields, the
 graph and the date. By default it is an error for a
 requested field to already exist on a map; pass `overwrite = true` to recompute it instead. `progress` shows a
@@ -130,10 +135,11 @@ function listWriterDetails end
 
 """
     loadGraph(; config = nothing, graph = nothing, pop_col = nothing, node_col = nothing, area_col = nothing,
-              border_col = nothing, edge_perimeter_col = nothing, node_data = String[])
+              border_col = nothing, edge_perimeter_col = nothing, node_data = String[], atlas = nothing)
 
 The CycleWalk dual graph (a `MultiLevelGraph`) described as for [`WriterSet`](@ref): a CycleWalk TOML `config`
-(its `[plans]` table) and/or the keywords, which override it. The graph keeps the node attributes in `node_data`
+(its `[plans]` table) and/or the keywords, which override it, with the key columns from `atlas` if neither gives
+them. The graph keeps the node attributes in `node_data`
 plus the columns named by the other keywords.
 
 Needs CycleWalk (`using CycleWalk`), which provides it through the AtlasUtilitiesCycleWalkExt extension.

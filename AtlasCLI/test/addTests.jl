@@ -56,17 +56,25 @@ using AtlasCLI: parseFunctionNames, parseVotePairs, parseNodeData, parseNodeCol,
             {"id":2,"county":"Y","prec":"1","pop":1,"D":1,"R":3},{"id":3,"county":"Y","prec":"2","pop":1,"D":1,"R":3}],
             "adjacency":[[{"id":1}],[{"id":0},{"id":2}],[{"id":1},{"id":3}],[{"id":2}]]}""")
         io = smartOpen(atlas, "w")
-        newAtlas(io, AtlasHeader("t", Dict{String,Any}, Dict{String,Any}), Dict{String,Any}("districts" => 2))
+        newAtlas(io, AtlasHeader("t", Dict{String,Any}, Dict{String,Any}),
+                 Dict{String,Any}("districts" => 2, "levels in graph" => ["county", "prec"]))
         addMap(io, Map("m1", Districting(("X",) => 2, ("Y", "1") => 1, ("Y", "2") => 1), 1, Dict{String,Any}()))
         close(io)
         run(cols) = add("get_partisan_margins,get_cut_edge_sum", atlas, out; graph, pop_col = "pop", node_col = cols,
                         vote_cols = "D,R", quiet = true)
-        run("county,prec")
-        a = openAtlas(smartOpen(out, "r"))
-        m = nextMap(a)
-        close(a)
-        @test m.data["get_partisan_margins_D_R"] ≈ [25.0, 75.0]
-        @test m.data["get_cut_edge_sum"] == 1
+        for cols in ("county,prec", "")              # "": the columns the atlas records
+            run(cols)
+            a = openAtlas(smartOpen(out, "r"))
+            m = nextMap(a)
+            close(a)
+            @test m.data["get_partisan_margins_D_R"] ≈ [25.0, 75.0]
+            @test m.data["get_cut_edge_sum"] == 1
+        end
+        # --add of the extract commands reads them too.
+        g = ["--graph", graph, "--pop-col", "pop", "--no-compression", "--quiet"]
+        @test atlas_cmd("extract-map-data", atlas, "--add", "get_cut_edge_sum", g...) == 0
+        @test occursin("m1,1", read(joinpath(dir, "a", "get_cut_edge_sum.csv"), String))
+        @test atlas_cmd("extract-map-data-histogram", atlas, "--add", "get_cut_edge_sum", g...) == 0
         msg = try run("prec"); "" catch e; e.msg end
         @test startswith(msg, "mapatlas add: --node-col \"prec\" does not identify the nodes of \"g.json\"")
         @test occursin("e.g. --node-col county,prec for", msg)
