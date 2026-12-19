@@ -1,7 +1,7 @@
 $ mapatlas --help
 
 
-  mapatlas v0.1.0
+  mapatlas v<version>
 
 
 
@@ -156,5 +156,5 @@ Flags
   --version                                                 Print version.
 [exit 0]
 $ mapatlas --version
-0.1.0
+<version>
 [exit 0]

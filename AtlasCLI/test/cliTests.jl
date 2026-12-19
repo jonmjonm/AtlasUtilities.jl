@@ -2,7 +2,7 @@
 # command-line layer is tested too: option parsing (e.g. --bins "a,b,c", --integer auto), flags turned into
 # settings (--no-compression -> compress = false), and argument order. The other test files call the library
 # functions directly; these check that the flags reach them.
-using AtlasCLI: command_main
+using AtlasCLI: AtlasCLI, command_main
 using AtlasUtilities: stripAtlasExt
 
 const EX = joinpath(@__DIR__, "..", "..", "examples")
@@ -28,6 +28,11 @@ end
 mapsof(path) = (io = smartOpen(path, "r"); a = openAtlas(io); ms = Map[]; while !eof(a) push!(ms, nextMap(a)) end; close(io); ms)
 
 @testset "command line" begin
+
+    @testset "--version is the one in Project.toml" begin
+        project = Base.parsed_toml(joinpath(pkgdir(AtlasCLI), "Project.toml"))
+        @test atlascli("--version") == (0, project["version"] * "\n")
+    end
 
     @testset "--help describes the <atlas> argument" begin
         for cmd in ("info", "list-map-data", "list-nodes")

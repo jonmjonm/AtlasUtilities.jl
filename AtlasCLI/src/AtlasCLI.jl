@@ -59,6 +59,9 @@ using Shapefile        # switches on AtlasUtilities' Shapefile extension, for `v
 import JSON
 using Scratch: Scratch # deps/build.jl records the command's environment with it, so Pkg.gc keeps it
 
+# `mapatlas --version` is the version when this module was compiled: compile it again when Project.toml changes.
+include_dependency(joinpath(@__DIR__, "..", "Project.toml"))
+
 include("parsers.jl")
 include("cli.jl")
 
