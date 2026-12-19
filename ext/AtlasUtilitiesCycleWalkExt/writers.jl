@@ -32,6 +32,13 @@
 # `<name>_<votes1>_<votes2>`.
 const PARTISAN_WRITERS = Set(["get_partisan_margins", "get_partisan_seats"])
 
+# CycleWalk's counts of spanning trees and linking edges under a second name, for a graph with several levels: there the
+# plain names respect the levels (see `respectLevels`), and these see only the finest units. With one level the two are
+# the same.
+const FLAT_WRITERS = Dict{String,Function}("get_log_spanning_trees_flat" => CycleWalk.get_log_spanning_trees,
+                                           "get_log_spanning_forests_flat" => CycleWalk.get_log_spanning_forests,
+                                           "get_log_linking_edges_flat" => CycleWalk.get_log_linking_edges)
+
 """All distinct vote column names referenced by `votePairs` (for keeping on the graph)."""
 voteColumns(votePairs) = unique!(String[c for p in votePairs for c in p])
 
@@ -44,7 +51,8 @@ Map each name to the CycleWalk writer it names, returning `(desc, f)` pairs wher
 to `CycleWalk.<name>` directly (the set of names usable with `push_writer!`). A
 "partisan" writer (see `PARTISAN_WRITERS`) is expanded once per vote pair in
 `votePairs`: for pair `(v1, v2)` it builds `CycleWalk.build_<name>(v1, v2)` and emits
-the field `<name>_<v1>_<v2>`; requesting one with no `votePairs` is an error.
+the field `<name>_<v1>_<v2>`; requesting one with no `votePairs` is an error. The names in
+`FLAT_WRITERS` resolve to the functions given there.
 """
 function resolveFunctions(names::AbstractVector{<:AbstractString},
                           votePairs::AbstractVector = Tuple{String,String}[])
@@ -57,6 +65,10 @@ function resolveFunctions(names::AbstractVector{<:AbstractString},
             for (v1, v2) in votePairs
                 push!(fns, ("$(name)_$(v1)_$(v2)", builder(String(v1), String(v2))))
             end
+            continue
+        end
+        if haskey(FLAT_WRITERS, name)
+            push!(fns, (String(name), FLAT_WRITERS[name]))
             continue
         end
         sym = Symbol(name)
@@ -151,10 +163,13 @@ function cycleWalkWriterNames()
     return sort!(writerNames)
 end
 
-listWriters() = sort!(vcat(cycleWalkWriterNames(), collect(PARTISAN_WRITERS)))
+"The names of the writers that need no vote columns: CycleWalk's and `FLAT_WRITERS`, sorted."
+plainWriterNames() = sort!(union(cycleWalkWriterNames(), keys(FLAT_WRITERS)))
+
+listWriters() = sort!(vcat(plainWriterNames(), collect(PARTISAN_WRITERS)))
 
 listWriterDetails() =
-    (plain = [(n, hasFastMethod(getfield(CycleWalk, Symbol(n)))) for n in cycleWalkWriterNames()],
+    (plain = [(n, hasFastMethod(f)) for (n, f) in resolveFunctions(plainWriterNames())],
      partisan = sort(collect(PARTISAN_WRITERS)))
 
 # ---------------------------------------------------------------------------
@@ -591,29 +606,15 @@ function WriterSet(functions::AbstractVector{<:AbstractString};
     spec = resolveGraphSpec("WriterSet"; config, graph, pop_col, node_col, area_col, border_col,
                             edge_perimeter_col, node_data, atlas)
     union!(spec.node_data, Set(voteColumns(vote_cols)))      # the partisan writers read the vote columns
+    graph = buildGraph(spec, "WriterSet")
+    writers = respectLevels(writers, graph)
     treeless = allTreeless(writers)
-    g = KeyedGraph(buildGraph(spec, "WriterSet"); general = !treeless)
-    warnFlatCounts(writers, spec.levels)
-    return WriterSet(g.graph, writers, treeless, spec.path, g)
+    return WriterSet(graph, writers, treeless, spec.path, KeyedGraph(graph; general = !treeless))
 end
 
 # From a graph already built, whose keys are indexed here.
 WriterSet(graph::Graph, writers, treeless::Bool, graphPath) =
-    WriterSet(graph, writers, treeless, graphPath, KeyedGraph(graph; general = !treeless))
-
-# The writers whose value on a graph with several levels is not the one a multiscale sampler
-# (MetropolizedForestRecom) means by the same name, which counts only the trees, or the linking edges, that respect
-# the levels.
-const FLAT_COUNTS = Set(["get_log_spanning_trees", "get_log_spanning_forests", "get_log_linking_edges"])
-
-"Warn, if `writers` has any of `FLAT_COUNTS` and the graph several levels, that they ignore the levels."
-function warnFlatCounts(writers, levels)
-    flat = [desc for (desc, _) in writers if desc in FLAT_COUNTS]
-    (length(levels) == 1 || isempty(flat)) && return nothing
-    @warn "$(join(flat, ", ")): computed on the graph of the finest units, ignoring the levels " *
-          "$(join(levels, ", ")). A multiscale sampler's value of the same name respects them, so the two differ."
-    return nothing
-end
+    WriterSet(graph, respectLevels(writers, graph), treeless, graphPath, KeyedGraph(graph; general = !treeless))
 
 computeWriters(ws::WriterSet, m::Map) = evalWriters(ws.keyed, m, ws.writers; treeless = ws.treeless)
 
@@ -687,9 +688,10 @@ function addMapData(src::AbstractString, dst::AbstractString, ws::WriterSet;
                                                             "\"$desc\"; pass overwrite = true to recompute it."))
                 end
             end
-            for (desc, val) in evalWriters(g, m, fns; treeless = treeless)
-                m.data[desc] = val
-            end
+            values = evalWriters(g, m, fns; treeless = treeless)
+            noTrees = noTreesError(fns, values, m, "addMapData")
+            noTrees === nothing || return noTrees
+            merge!(m.data, values)
             buf = IOBuffer()
             addMap(buf, m; formatVersion = fv)
             return take!(buf)

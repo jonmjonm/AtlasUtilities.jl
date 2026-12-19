@@ -115,10 +115,20 @@ Otherwise give `--node-col` every key column, coarsest first, separated by comma
 `--config` they are the `geo_units`. The columns together must name each node of the graph once. Precinct names often repeat from county to county, so
 `--node-col prec_id` alone is an error that says so.
 
-The writers see only the graph of the finest units. For three of them, `get_log_spanning_trees`,
-`get_log_spanning_forests` and `get_log_linking_edges`, the value therefore differs from the one a multiscale
-sampler (MetropolizedForestRecom) records under the same name, which counts only what respects the levels.
-`mapatlas` prints a warning when you ask for one of these with several key columns.
+The counts of spanning trees, and of the edges linking the districts, come in two kinds:
+
+| Writers | What they count |
+| --- | --- |
+| `get_log_spanning_trees`, `get_log_spanning_forests` | With two key columns, only the trees of each district that stay connected within each county (or the district's piece of it), as MetropolizedForestRecom counts them for a multiscale run. With one key column, all its trees. |
+| `get_log_spanning_trees_flat`, `get_log_spanning_forests_flat` | All spanning trees on the precincts, as CycleWalk counts them, whatever the key columns. |
+| `get_log_linking_edges` | With two key columns, as MetropolizedForestRecom: for each two adjacent districts, the precinct adjacencies between them inside a county they share or, if there are none, those from county to county. Pairs that share more than one county are left out. With one key column, the same as `_flat`. |
+| `get_log_linking_edges_flat` | For each two adjacent districts, all the precinct adjacencies between them, as CycleWalk counts them. |
+
+If a district's piece of a county is not connected, it has no trees of the first kind. The log of zero cannot be
+written to an atlas, so `mapatlas add` stops with an error that names the map; use the `_flat` writer there. With
+three or more key columns, only the `_flat` writers are available.
+
+The other writers see only the graph of the precincts.
 
 ### Partisan writers (vote margins / seats)
 
