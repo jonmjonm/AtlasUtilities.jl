@@ -17,12 +17,14 @@ import AtlasUtilities: WriterSet, computeWriters, writerSubset, addMapData, list
                        loadGraph
 using AtlasIO
 using CycleWalk
-using CycleWalk: Graph, MultiLevelPartition, LinkCutPartition, BaseGraph
+using CycleWalk: Graph, MultiLevelPartition, LinkCutPartition, BaseGraph, edges, src, dst, weight
 using Dates
 import JSON
+using LinearAlgebra: Symmetric, cholesky!, logdet
 using ProgressMeter
 using TOML
 
 include("writers.jl")
+include("hierarchicalTrees.jl")
 
 end # module
