@@ -32,11 +32,12 @@
 # `<name>_<votes1>_<votes2>`.
 const PARTISAN_WRITERS = Set(["get_partisan_margins", "get_partisan_seats"])
 
-# CycleWalk's spanning-tree counts under a second name, for a graph with several levels: there the plain names count
-# only the trees that respect the levels (see `respectLevels`), and these all the trees on the finest units. With one
-# level the two are the same.
+# CycleWalk's counts of spanning trees and linking edges under a second name, for a graph with several levels: there the
+# plain names respect the levels (see `respectLevels`), and these see only the finest units. With one level the two are
+# the same.
 const FLAT_WRITERS = Dict{String,Function}("get_log_spanning_trees_flat" => CycleWalk.get_log_spanning_trees,
-                                           "get_log_spanning_forests_flat" => CycleWalk.get_log_spanning_forests)
+                                           "get_log_spanning_forests_flat" => CycleWalk.get_log_spanning_forests,
+                                           "get_log_linking_edges_flat" => CycleWalk.get_log_linking_edges)
 
 """All distinct vote column names referenced by `votePairs` (for keeping on the graph)."""
 voteColumns(votePairs) = unique!(String[c for p in votePairs for c in p])
@@ -626,28 +627,15 @@ function WriterSet(functions::AbstractVector{<:AbstractString};
     spec = resolveGraphSpec("WriterSet"; config, graph, pop_col, node_col, area_col, border_col,
                             edge_perimeter_col, node_data, atlas)
     union!(spec.node_data, Set(voteColumns(vote_cols)))      # the partisan writers read the vote columns
+    graph = buildGraph(spec, "WriterSet")
+    writers = respectLevels(writers, graph)
     treeless = allTreeless(writers)
-    g = KeyedGraph(buildGraph(spec, "WriterSet"); general = !treeless)
-    warnFlatCounts(writers, spec.levels)
-    return WriterSet(g.graph, respectLevels(writers, g.graph), treeless, spec.path, g)
+    return WriterSet(graph, writers, treeless, spec.path, KeyedGraph(graph; general = !treeless))
 end
 
 # From a graph already built, whose keys are indexed here.
 WriterSet(graph::Graph, writers, treeless::Bool, graphPath) =
     WriterSet(graph, respectLevels(writers, graph), treeless, graphPath, KeyedGraph(graph; general = !treeless))
-
-# The writers whose value on a graph with several levels is not the one a multiscale sampler
-# (MetropolizedForestRecom) means by the same name, which counts only the linking edges that respect the levels.
-const FLAT_COUNTS = Set(["get_log_linking_edges"])
-
-"Warn, if `writers` has any of `FLAT_COUNTS` and the graph several levels, that they ignore the levels."
-function warnFlatCounts(writers, levels)
-    flat = [desc for (desc, _) in writers if desc in FLAT_COUNTS]
-    (length(levels) == 1 || isempty(flat)) && return nothing
-    @warn "$(join(flat, ", ")): computed on the graph of the finest units, ignoring the levels " *
-          "$(join(levels, ", ")). A multiscale sampler's value of the same name respects them, so the two differ."
-    return nothing
-end
 
 computeWriters(ws::WriterSet, m::Map) = evalWriters(ws.keyed, m, ws.writers; treeless = ws.treeless)
 

@@ -1,6 +1,6 @@
 # Writers on a multiscale atlas, whose keys are whole counties or precincts within counties. Every value is checked
-# against the same maps written as a one-level atlas, with one key column that names each precinct; the spanning-tree
-# counts, which respect the counties, against MetropolizedForestRecom's and the values it stored in an atlas.
+# against the same maps written as a one-level atlas, with one key column that names each precinct; the counts
+# that respect the counties against MetropolizedForestRecom's and the values it stored in an atlas.
 
 using Test
 using AtlasIO
@@ -51,15 +51,14 @@ oneLevel(m) = Map(m.name, Districting(("$(c)/$(p)",) => (haskey(m.districting, (
     flatMaps = oneLevel.(maps)
     cols = (graph = graph, pop_col = "pop", area_col = "area", border_col = "border", edge_perimeter_col = "length")
     set(names, node_col) = WriterSet(names; node_col, vote_cols = MS_VOTES, cols...)
-    quietly(f) = Base.CoreLogging.with_logger(f, Base.CoreLogging.NullLogger())      # without the flat-count warning
     slow = [n for (n, fast) in listWriterDetails().plain if !fast]
-    hierarchical = ["get_log_spanning_trees", "get_log_spanning_forests"]            # respect the counties
+    hierarchical = ["get_log_spanning_trees", "get_log_spanning_forests", "get_log_linking_edges"]   # respect counties
     # These describe the random spanning trees the partition draws, not the districting, or are not numbers.
     notNumbers = ["get_diameters", "get_neighbor_lists", "get_district_quotient_graph", "get_log_district_trees_data"]
 
     @testset "every writer gives what it gives on the one-level atlas" begin
         for name in setdiff(listWriters(), hierarchical)
-            a, b = quietly(() -> set([name], MS_LEVELS)), set([name], "unit")
+            a, b = set([name], MS_LEVELS), set([name], "unit")
             for (m, f) in zip(maps, flatMaps)
                 x, y = computeWriters(a, m), computeWriters(b, f)
                 @test keys(x) == keys(y)
@@ -71,7 +70,7 @@ oneLevel(m) = Map(m.name, Districting(("$(c)/$(p)",) => (haskey(m.districting, (
 
     @testset "the fast and the general paths agree" begin
         fast = ["get_isoperimetric_scores", "get_partisan_margins", "get_partisan_seats", "get_log_spanning_trees",
-                "get_log_spanning_forests", "get_log_spanning_trees_flat"]
+                "get_log_spanning_forests", "get_log_spanning_trees_flat", "get_log_linking_edges"]
         a, b = set(fast, MS_LEVELS), set([fast; "get_cut_edge_sum"], MS_LEVELS)
         @test a.treeless && !b.treeless
         for m in maps
@@ -93,6 +92,25 @@ oneLevel(m) = Map(m.name, Districting(("$(c)/$(p)",) => (haskey(m.districting, (
         # District 1 is B2-B4 and district 2 A with B1-B3 (2 edges join them): 1 tree, and 4 * 1 * 2.
         trees = computeWriters(set(hierarchical, MS_LEVELS), maps[2])
         @test trees["get_log_spanning_trees"] ≈ log.([1, 8, 32])
+        # Districts 1-2 share B, with 2 edges there; 1-3 meet at B4-D2; 2-3 at A3-C1, A4-C2 and B3-D1.
+        @test trees["get_log_linking_edges"] ≈ log(2 * 1 * 3)
+    end
+
+    @testset "linking edges: the edges within a shared county, and pairs that share two" begin
+        edgesOf(m) = (r = computeWriters(set(["get_log_linking_edges", "get_log_linking_edges_flat"], MS_LEVELS), m);
+                      (r["get_log_linking_edges"], r["get_log_linking_edges_flat"]))
+        # District 1 is A, C and B1. It meets district 2 at 2 edges within B, and at 3 between counties.
+        one = ms("one", ("A",) => 1, ("C",) => 1, ("D",) => 2, ("B", "1") => 1,
+                 (("B", p) => 2 for p in string.(2:4))...)
+        # The left halves of A and C, and the right ones: 4 edges, 2 in each county. B and D are district 3.
+        two = ms("two", ("B",) => 3, ("D",) => 3,
+                 ((c, p) => (p in ("1", "3") ? 1 : 2) for c in ("A", "C") for p in string.(1:4))...)
+        @test all(edgesOf(one) .≈ (log(2), log(5)))
+        @test all(edgesOf(two) .≈ (log(4), log(4 * 4)))
+        g = set(["get_log_linking_edges"], MS_LEVELS).graph
+        for m in (one, two)
+            @test edgesOf(m)[1] ≈ MFR.get_log_linking_edges(CycleWalk.MultiLevelPartition(g, m.districting))
+        end
     end
 
     @testset "the hierarchical counts are MetropolizedForestRecom's" begin
@@ -102,19 +120,22 @@ oneLevel(m) = Map(m.name, Districting(("$(c)/$(p)",) => (haskey(m.districting, (
             got = computeWriters(ws, m)
             @test closeTo(got["get_log_spanning_trees"], MFR.get_log_spanning_trees(p))
             @test got["get_log_spanning_forests"] ≈ sum(got["get_log_spanning_trees"])
+            @test got["get_log_linking_edges"] ≈ MFR.get_log_linking_edges(p)
         end
         @test computeWriters(WriterSet(ws.graph, CWExt.resolveFunctions(hierarchical), true, ws.graphPath), maps[1]) ==
               computeWriters(ws, maps[1])                               # from the graph and CycleWalk's functions
         one = computeWriters(set([hierarchical; hierarchical .* "_flat"], "unit"), flatMaps[1])
-        @test all(one[n] == one[n * "_flat"] for n in hierarchical)     # one level: the same count
+        @test all(closeTo(one[n], one[n * "_flat"]; rtol = 1e-12) for n in hierarchical)     # one level: the same count
     end
 
     @testset "the values a multiscale sampler stored: 10 NC maps" begin
         src = examplePath("atlas_measureID12.jsonl.gz")
-        ws = WriterSet(["get_log_spanning_forests"]; graph = joinpath(@__DIR__, "..", "..", "Data", "NC_pct21.json"),
+        names = ["get_log_spanning_forests", "get_log_linking_edges"]
+        ws = WriterSet(names; graph = joinpath(@__DIR__, "..", "..", "Data", "NC_pct21.json"),
                        pop_col = "pop2020cen", atlas = src)
         for m in Iterators.take(mapsIn(src), 10)
-            @test computeWriters(ws, m)["get_log_spanning_forests"] ≈ m.data["get_log_spanning_forests"] rtol = 1e-12
+            got = computeWriters(ws, m)
+            @test all(isapprox(got[n], m.data[n]; rtol = 1e-12) for n in names)
         end
     end
 
@@ -161,6 +182,7 @@ oneLevel(m) = Map(m.name, Districting(("$(c)/$(p)",) => (haskey(m.districting, (
     @testset "three levels: the flat counts only" begin
         levels = ["county", "half", "prec"]
         @test_throws "use get_log_spanning_trees_flat" set(["get_log_spanning_trees"], levels)
+        @test_throws "use get_log_linking_edges_flat" set(["get_log_linking_edges"], levels)
         @test set(["get_log_spanning_trees_flat"], levels) isa WriterSet
     end
 
@@ -252,13 +274,5 @@ oneLevel(m) = Map(m.name, Districting(("$(c)/$(p)",) => (haskey(m.districting, (
         other = atlasWith("other.jsonl", [levels => ["COUNTY", "prec"]], maps)
         msg = message(() -> addMapData(other, dst, names; cols...))
         @test occursin("node column \"COUNTY\"; pass node_col = <column>", msg)
-    end
-
-    @testset "counts that ignore the levels: one warning, only with several levels" begin
-        @test_logs (:warn, r"^get_log_linking_edges: .*county, prec") begin
-            set(["get_log_spanning_forests", "get_cut_edge_sum", "get_log_linking_edges"], MS_LEVELS)
-        end
-        @test_logs set(["get_cut_edge_sum", "get_log_district_trees", "get_log_spanning_trees"], MS_LEVELS)
-        @test_logs set(["get_log_spanning_forests"], "unit")
     end
 end

@@ -1,4 +1,5 @@
-# hierarchicalTrees.jl (AtlasUtilitiesCycleWalkExt) -- the spanning-tree counts of a multiscale atlas's districts.
+# hierarchicalTrees.jl (AtlasUtilitiesCycleWalkExt) -- the writers that respect the counties
+# of a multiscale atlas: the spanning-tree counts of its districts, and the linking edges between them.
 #
 # On a graph with two levels, counties and precincts, a multiscale sampler counts only the hierarchical spanning
 # trees of a district: those that stay connected within each county, or within the district's piece of it. Such a
@@ -8,7 +9,8 @@
 #
 # In the first term, two pieces joined by k precinct adjacencies are joined by k different links. This is the count
 # of MetropolizedForestRecom's `get_log_spanning_trees(::MultiLevelPartition)`, computed from the node-to-district
-# vector, with no partition built and with the trees within each whole county counted once per run.
+# vector, with no partition built and with the trees within each whole county counted once per run. The linking edges
+# between districts (`logLinkingEdges`) follow that package too.
 
 """
     CountyTrees(graph::Graph)
@@ -153,47 +155,88 @@ function logHierarchicalTrees(t::CountyTrees, node_to_dist::Vector{Int}, num_dis
 end
 
 """
-    HierarchicalCount(trees::CountyTrees, total::Bool)
+    logLinkingEdges(t::CountyTrees, node_to_dist, num_dists) -> Float64
 
-The writer `get_log_spanning_trees` (or, with `total`, `get_log_spanning_forests`, the sum over the districts) on a
-two-level graph. Callable as CycleWalk's writers are: with a node-to-district vector (the fast path), or with a
-partition on the one-level copy of the graph, whose nodes are in the same order.
+The log number of ways to choose an edge between each two adjacent districts, as MetropolizedForestRecom's
+`get_log_linking_edges(::MultiLevelPartition)` counts them: the sum over the pairs of the log of
+
+- the edges between them within a county they share, if there are any;
+- otherwise, the edges between them from one county to another.
+
+A pair that shares more than one county has no hierarchical tree on its union, and is left out.
 """
-struct HierarchicalCount <: Function
+function logLinkingEdges(t::CountyTrees, node_to_dist::Vector{Int}, num_dists::Int)
+    within, between = zeros(num_dists, num_dists), zeros(num_dists, num_dists)      # [d, e] with d < e
+    shared = zeros(Int, num_dists, num_dists)                                       # counties in both d and e
+    for nodes in t.nodes
+        d1 = node_to_dist[nodes[1]]
+        all(v -> node_to_dist[v] == d1, nodes) && continue
+        dists = sort!(unique(node_to_dist[v] for v in nodes))
+        for (i, d) in enumerate(dists), e in dists[(i + 1):end]
+            shared[d, e] += 1
+        end
+        for u in nodes, (v, w) in t.nbrs[u]
+            d, e = node_to_dist[u], node_to_dist[v]
+            d < e && (within[d, e] += w)            # each edge is in the lists of both its ends
+        end
+    end
+    for (u, v, w) in t.links
+        d, e = minmax(node_to_dist[u], node_to_dist[v])
+        d < e && (between[d, e] += w)
+    end
+    total = 0.0
+    for e in 2:num_dists, d in 1:(e - 1)
+        choices = within[d, e] > 0 ? within[d, e] : between[d, e]
+        (choices == 0 || shared[d, e] > 1) && continue
+        total += log(choices)
+    end
+    return total
+end
+
+# The writers that respect the levels of the graph if it has two: CycleWalk's function, which sees only the finest
+# level, and the one used in its place, called as `f(trees, node_to_dist, num_dists)`.
+const HIERARCHICAL_WRITERS = Dict{String,Tuple{Function,Function}}(
+    "get_log_spanning_trees" => (CycleWalk.get_log_spanning_trees, logHierarchicalTrees),
+    "get_log_spanning_forests" => (CycleWalk.get_log_spanning_forests, sum ∘ logHierarchicalTrees),
+    "get_log_linking_edges" => (CycleWalk.get_log_linking_edges, logLinkingEdges))
+
+"""
+    HierarchicalWriter(name, trees::CountyTrees)
+
+The writer `name` of `HIERARCHICAL_WRITERS` on a two-level graph. Callable as CycleWalk's writers are: with a
+node-to-district vector (the fast path), or with a partition on the one-level copy of the graph, whose nodes are in the
+same order.
+"""
+struct HierarchicalWriter{F} <: Function
+    name::String
+    f::F
     trees::CountyTrees
-    total::Bool
 end
 
-function (h::HierarchicalCount)(node_to_dist::Vector{Int}, ::BaseGraph, num_dists::Int)
-    logTrees = logHierarchicalTrees(h.trees, node_to_dist, num_dists)
-    return h.total ? sum(logTrees) : logTrees
-end
-(h::HierarchicalCount)(p::LinkCutPartition) = h(p.node_to_dist, h.trees.base, p.num_dists)
+HierarchicalWriter(name::AbstractString, trees::CountyTrees) =
+    HierarchicalWriter(String(name), last(HIERARCHICAL_WRITERS[name]), trees)
 
-Base.show(io::IO, h::HierarchicalCount) = print(io, "HierarchicalCount(total = ", h.total, ")")
-Base.show(io::IO, ::MIME"text/plain", h::HierarchicalCount) = show(io, h)
+(h::HierarchicalWriter)(node_to_dist::Vector{Int}, ::BaseGraph, num_dists::Int) = h.f(h.trees, node_to_dist, num_dists)
+(h::HierarchicalWriter)(p::LinkCutPartition) = h.f(h.trees, p.node_to_dist, p.num_dists)
 
-# The writers that respect the levels of the graph if it has several.
-const HIERARCHICAL_WRITERS = Dict("get_log_spanning_trees" => CycleWalk.get_log_spanning_trees,
-                                  "get_log_spanning_forests" => CycleWalk.get_log_spanning_forests)
+Base.show(io::IO, h::HierarchicalWriter) = print(io, "HierarchicalWriter(", repr(h.name), ")")
+Base.show(io::IO, ::MIME"text/plain", h::HierarchicalWriter) = show(io, h)
 
 """
     respectLevels(writers, graph::Graph, caller = "WriterSet")
 
-`writers`, with CycleWalk's functions for the names in `HIERARCHICAL_WRITERS`, which see only the finest level, replaced
-by hierarchical counts if `graph` has two levels. More than two are an error.
+`writers`, with CycleWalk's functions for the names in `HIERARCHICAL_WRITERS` replaced by ones that respect the levels of
+`graph`, if it has two. More than two are an error.
 """
 function respectLevels(writers, graph::Graph, caller::AbstractString = "WriterSet")
     levels = graph.levels
-    counts = [desc for (desc, f) in writers if get(HIERARCHICAL_WRITERS, desc, nothing) === f]
-    (length(levels) == 1 || isempty(counts)) && return writers
+    names = [desc for (desc, f) in writers if first(get(HIERARCHICAL_WRITERS, desc, (nothing,))) === f]
+    (length(levels) == 1 || isempty(names)) && return writers
     length(levels) == 2 ||
-        error("$caller: $(join(counts, ", ")) can be computed with at most two key columns, not $(length(levels)) " *
-              "($(join(levels, ", "))). To ignore the levels, use $(join(counts .* "_flat", ", ")).")
+        error("$caller: $(join(names, ", ")) can be computed with at most two key columns, not $(length(levels)) " *
+              "($(join(levels, ", "))). To ignore the levels, use $(join(names .* "_flat", ", ")).")
     trees = CountyTrees(graph)
-    return Tuple{String,Function}[(desc, desc in counts ?
-                                         HierarchicalCount(trees, desc == "get_log_spanning_forests") : f)
-                                  for (desc, f) in writers]
+    return Tuple{String,Function}[(desc, desc in names ? HierarchicalWriter(desc, trees) : f) for (desc, f) in writers]
 end
 
 """
@@ -204,7 +247,7 @@ count is zero, and an atlas cannot hold its log.
 """
 function noTreesError(writers, values, m, caller::AbstractString)
     for (desc, f) in writers
-        f isa HierarchicalCount && !all(isfinite, values[desc]) || continue
+        f isa HierarchicalWriter && !all(isfinite, values[desc]) || continue
         return CapturedError(ErrorException(
             "$caller: map \"$(m.name)\" has a district with no spanning tree that stays connected within each " *
             "county, so its $desc would be the log of zero, which an atlas cannot hold. To ignore the counties, " *

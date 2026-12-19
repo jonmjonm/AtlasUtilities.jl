@@ -468,8 +468,8 @@ none, which `addMapData` reports as an error. `get_log_spanning_trees_flat` and 
 all the trees on the finest units, as CycleWalk does. With one key column the two kinds are equal; with three or more,
 only the `_flat` ones are available.
 
-The other writers see only the graph of the finest units. With several key columns, `get_log_linking_edges` therefore
-differs from what MetropolizedForestRecom records under that name; building a `WriterSet` with it warns.
+In the same way `get_log_linking_edges` follows MetropolizedForestRecom with two key columns, and
+`get_log_linking_edges_flat` follows CycleWalk. The other writers see only the graph of the finest units.
 
 ### `addMapData`
 

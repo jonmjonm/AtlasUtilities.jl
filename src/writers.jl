@@ -27,8 +27,9 @@ connected within each county (or the district's piece of it), as MetropolizedFor
 none. `get_log_spanning_trees_flat` and `get_log_spanning_forests_flat` count all the trees on the finest units, as
 CycleWalk does; with more than two key columns only these are available, and with one the two kinds are equal.
 
-The other writers see only the graph of the finest units. For `get_log_linking_edges` that differs from what
-MetropolizedForestRecom records under the same name; with several key columns, asking for it gives a warning.
+In the same way `get_log_linking_edges` follows MetropolizedForestRecom with two key columns, leaving out the pairs of
+districts that share more than one county, and `get_log_linking_edges_flat` follows CycleWalk. The other writers see
+only the graph of the finest units.
 
 Building one needs CycleWalk (`using CycleWalk`), which provides it through the AtlasUtilitiesCycleWalkExt
 extension.
@@ -119,7 +120,7 @@ function computeWriters end
     listWriters() -> Vector{String}
 
 The writer names `WriterSet` (and `addMapData`) accept, sorted: every CycleWalk `get_*` writer that runs on a
-partition (see `cycleWalkWriterNames`), the `_flat` spanning-tree counts (see [`WriterSet`](@ref)), and the partisan writers `get_partisan_margins` and
+partition (see `cycleWalkWriterNames`), the `_flat` counts (see [`WriterSet`](@ref)), and the partisan writers `get_partisan_margins` and
 `get_partisan_seats`, which need `vote_cols`.
 
 Needs CycleWalk (`using CycleWalk`), which provides it through the AtlasUtilitiesCycleWalkExt extension.
