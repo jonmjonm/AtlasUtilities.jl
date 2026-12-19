@@ -6,6 +6,9 @@
 
 - Writers on multiscale atlases without a config file: `--node-col county,prec_id` (`mapatlas add`, and `--add` of
   the two extract commands), or `node_col = ["county", "prec_id"]` in `WriterSet`, `addMapData` and `loadGraph`.
+- The key columns may be left out when the atlas records them (`levels in graph` in `mapatlas info`): `mapatlas add`,
+  `--add` and `addMapData` read them from the atlas, and `WriterSet` and `loadGraph` from a new `atlas` keyword.
+  `--node-col` and a config's `geo_units` still win, with a warning if they differ from the recorded ones.
 - A warning when `get_log_spanning_trees`, `get_log_spanning_forests` or `get_log_linking_edges` is computed with
   several key columns: the writers ignore the levels, so the value is not the one a multiscale sampler records.
 

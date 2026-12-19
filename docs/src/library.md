@@ -445,7 +445,7 @@ an extension: run `using CycleWalk` first, or calling them says to.
 ```julia
 WriterSet(functions; config = nothing, graph = nothing, pop_col = nothing, node_col = nothing,
           area_col = nothing, border_col = nothing, edge_perimeter_col = nothing,
-          node_data = String[], vote_cols = Tuple{String,String}[])
+          node_data = String[], vote_cols = Tuple{String,String}[], atlas = nothing)
 writerFields(ws) -> Vector{String}
 ```
 
@@ -456,6 +456,11 @@ multiscale atlas the vector of them, coarsest first, e.g. `["county", "prec_id"]
 writers need. The partisan writers `get_partisan_margins` and `get_partisan_seats` need
 `vote_cols`, a vector of `(votes1, votes2)` column pairs; each pair gives a field
 `<writer>_<votes1>_<votes2>`. `writerFields` lists the fields in order.
+
+Give `atlas`, the path of the atlas the writers are for, to leave out `node_col`: the key columns are then the ones
+its header records as `"levels in graph"`. `addMapData(src, dst, functions; ...)` does this with `src`. Key columns
+from `node_col` or `config` win, with a warning if they are not the recorded ones. Older CycleWalk atlases do not
+record them, so they need `node_col`.
 
 The writers see only the graph of the finest units. With several key columns, `get_log_spanning_trees`,
 `get_log_spanning_forests` and `get_log_linking_edges` therefore differ from what a multiscale sampler records

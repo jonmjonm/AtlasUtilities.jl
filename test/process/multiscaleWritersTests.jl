@@ -131,6 +131,49 @@ oneLevel(m) = Map(m.name, Districting(("$(c)/$(p)",) => (haskey(m.districting, (
         @test occursin("no node column", message(() -> set(["get_cut_edge_sum"], String[])))
     end
 
+    @testset "the key columns the atlas records" begin
+        function atlasWith(name, params, ms)
+            path = joinpath(dir, name)
+            io = smartOpen(path, "w")
+            newAtlas(io, AtlasHeader("t", Dict{String,Any}, Dict{String,Any}), Dict{String,Any}("districts" => 3, params...))
+            foreach(m -> addMap(io, m), ms)
+            close(io)
+            return path
+        end
+        levels = "levels in graph"
+        recorded = atlasWith("recorded.jsonl", [levels => MS_LEVELS], maps)
+        one = atlasWith("one.jsonl", [levels => ["unit"]], flatMaps)
+        none = atlasWith("none.jsonl", [], maps)
+        names = ["get_cut_edge_sum"]
+        want = computeWriters(set(names, MS_LEVELS), maps[2])
+
+        @test_logs @test computeWriters(WriterSet(names; atlas = recorded, cols...), maps[2]) == want
+        @test loadGraph(; atlas = recorded, cols...).levels == MS_LEVELS
+        @test loadGraph(; atlas = one, cols...).levels == ["unit"]
+        dst = joinpath(dir, "recorded_out.jsonl")
+        @test addMapData(recorded, dst, names; cols...) == 3         # src's own columns
+        @test mapsIn(dst)[2].data["get_cut_edge_sum"] == want["get_cut_edge_sum"]
+
+        # Columns given win: silently if they are the recorded ones, else with a warning.
+        @test_logs loadGraph(; atlas = recorded, node_col = MS_LEVELS, cols...)
+        @test_logs loadGraph(; atlas = none, node_col = MS_LEVELS, cols...)
+        g = @test_logs (:warn, r"given, unit; the atlas records its \"levels in graph\" as county, prec\.") begin
+            loadGraph(; atlas = recorded, node_col = "unit", cols...)
+        end
+        @test g.levels == ["unit"]
+        toml = joinpath(dir, "levels.toml")
+        write(toml, "[plans]\ngeo_units = [\"unit\"]\n")
+        g = @test_logs (:warn, r"given, unit") loadGraph(; atlas = recorded, config = toml, cols...)
+        @test g.levels == ["unit"]
+
+        message(f) = try f(); "" catch e; e isa ErrorException ? e.msg : rethrow() end
+        msg = message(() -> addMapData(none, dst, names; cols...))
+        @test occursin("the atlas does not record its \"levels in graph\"; pass node_col", msg)
+        other = atlasWith("other.jsonl", [levels => ["COUNTY", "prec"]], maps)
+        msg = message(() -> addMapData(other, dst, names; cols...))
+        @test occursin("node column \"COUNTY\"; pass node_col = <column>", msg)
+    end
+
     @testset "counts that ignore the levels: one warning, only with several levels" begin
         @test_logs (:warn, r"^get_log_spanning_forests, get_log_linking_edges: .*county, prec") begin
             set(["get_log_spanning_forests", "get_cut_edge_sum", "get_log_linking_edges"], MS_LEVELS)

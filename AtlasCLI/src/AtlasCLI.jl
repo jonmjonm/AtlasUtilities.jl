@@ -244,7 +244,8 @@ Add CycleWalk pushable writer function(s) (e.g. `get_log_spanning_trees`) to eve
 - `--graph <graph.json>`: dual-graph JSON (overrides the TOML path).
 - `--pop-col <col>`: population column.
 - `--node-col <cols>`: node id column (the districting key column), or for a multiscale atlas all of its key
-  columns, coarsest first, separated by commas (e.g. `county,prec_id`).
+  columns, coarsest first, separated by commas (e.g. `county,prec_id`). Not needed if the atlas records them
+  (`levels in graph` in `mapatlas info`).
 - `--area-col <col>`: node area column.
 - `--border-col <col>`: node border-length column.
 - `--edge-perimeter-col <col>`: shared-edge perimeter column.
@@ -277,7 +278,7 @@ Add CycleWalk pushable writer function(s) (e.g. `get_log_spanning_trees`) to eve
         list_writers && return printWriterList()
         (isempty(functions) || isempty(atlas1) || isempty(atlas2)) &&
             error("mapatlas add: <functions> <atlas1> <atlas2> are required (unless --list-writers).")
-        ws = cliWriterSet(functions; config, graph, pop_col, node_col, area_col, border_col,
+        ws = cliWriterSet(functions, atlas1; config, graph, pop_col, node_col, area_col, border_col,
                           edge_perimeter_col, node_data, vote_cols)
         addMapData(atlas1, atlas2, ws; overwrite = overwrite, progress = !quiet, keep_partial = keep_partial)
     end
@@ -297,7 +298,8 @@ Write each map-data field of atlas Atlas1 to its own CSV (one row per map: the m
 - `--graph <graph.json>`: dual-graph JSON (overrides the TOML path).
 - `--pop-col <col>`: population column.
 - `--node-col <cols>`: node id column (the districting key column), or for a multiscale atlas all of its key
-  columns, coarsest first, separated by commas (e.g. `county,prec_id`).
+  columns, coarsest first, separated by commas (e.g. `county,prec_id`). Not needed if the atlas records them
+  (`levels in graph` in `mapatlas info`).
 - `--area-col <col>`: node area column.
 - `--border-col <col>`: node border-length column.
 - `--edge-perimeter-col <col>`: shared-edge perimeter column.
@@ -332,7 +334,7 @@ Write each map-data field of atlas Atlas1 to its own CSV (one row per map: the m
     cli("extract-map-data") do
         max_maps < 0 && error("mapatlas extract-map-data: --max-maps must be ≥ 0, got $max_maps.")
         ws = isempty(add) ? nothing :
-             cliWriterSet(add; config, graph, pop_col, node_col, area_col, border_col, edge_perimeter_col,
+             cliWriterSet(add, atlas1; config, graph, pop_col, node_col, area_col, border_col, edge_perimeter_col,
                           node_data, vote_cols)
         r = extractMapData(atlas1; writers = ws, compress = !no_compression, force = force, max_maps = max_maps,
                            progress = !quiet, keep_partial = keep_partial, log_weights = log_weights)
@@ -369,7 +371,8 @@ Like `extract-map-data`, but instead of writing per-map CSV rows, accumulate the
 - `--graph <graph.json>`: dual-graph JSON (overrides the TOML path).
 - `--pop-col <col>`: population column.
 - `--node-col <cols>`: node id column (the districting key column), or for a multiscale atlas all of its key
-  columns, coarsest first, separated by commas (e.g. `county,prec_id`).
+  columns, coarsest first, separated by commas (e.g. `county,prec_id`). Not needed if the atlas records them
+  (`levels in graph` in `mapatlas info`).
 - `--area-col <col>`: node area column.
 - `--border-col <col>`: node border-length column.
 - `--edge-perimeter-col <col>`: shared-edge perimeter column.
@@ -431,7 +434,7 @@ Like `extract-map-data`, but instead of writing per-map CSV rows, accumulate the
             return
         end
         ws = isempty(add) ? nothing :
-             cliWriterSet(add; config, graph, pop_col, node_col, area_col, border_col, edge_perimeter_col,
+             cliWriterSet(add, atlas1; config, graph, pop_col, node_col, area_col, border_col, edge_perimeter_col,
                           node_data, vote_cols)
         hists, _, mw = mapDataHistograms(atlas1; writers = ws, burn_in = burn_in, max_maps = max_maps,
                                      sort_values = !no_sort, progress = !quiet, integer = parsedInteger,

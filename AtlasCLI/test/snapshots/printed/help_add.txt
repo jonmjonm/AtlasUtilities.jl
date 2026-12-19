@@ -30,7 +30,9 @@ Options
 
   --node-col <cols>                                         node id column (the districting key column), or for a
                                                             multiscale atlas all of its key columns, coarsest first,
-                                                            separated by commas (e.g. county,prec_id).
+                                                            separated by commas (e.g. county,prec_id). Not
+                                                            needed if the atlas records them (levels in graph
+                                                            in mapatlas info).
 
   --area-col <col>                                          node area column.
 
