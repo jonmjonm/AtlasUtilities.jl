@@ -12,10 +12,15 @@ CycleWalk writer functions ready to evaluate on maps with `computeWriters`, `add
 `mapDataHistograms`, together with the dual graph they need, built once. `functions` is a vector of writer names
 (or a single name); `listWriters()` gives the names. The graph is described by a CycleWalk TOML `config` (its
 `[plans]` table) and/or the keywords, which override it: `graph` the dual-graph JSON, `pop_col`, `node_col` the
-column the districting keys use, the geometry columns some writers need (`area_col`, `border_col`,
+column the districting keys use, or for a multiscale atlas the vector of them, coarsest first
+(`["county", "prec_id"]`), the geometry columns some writers need (`area_col`, `border_col`,
 `edge_perimeter_col`), and `node_data`, the node attributes to keep. The partisan writers (`get_partisan_margins`,
 `get_partisan_seats`) need `vote_cols`, a vector of `(votes1, votes2)` column pairs, e.g.
 `[("G20_PR_D", "G20_PR_R")]`; each pair gives a field `<writer>_<votes1>_<votes2>` (see `writerFields`).
+
+The writers see only the graph of the finest units. For `get_log_spanning_trees`, `get_log_spanning_forests` and
+`get_log_linking_edges` that differs from what a multiscale sampler records under the same name, which counts only
+what respects the levels; with several key columns, asking for one of these gives a warning.
 
 Building one needs CycleWalk (`using CycleWalk`), which provides it through the AtlasUtilitiesCycleWalkExt
 extension.
@@ -25,6 +30,7 @@ struct WriterSet
     writers::Vector{Tuple{String,Function}}     # (field, f(partition))
     treeless::Bool                              # every writer has the partition-free fast method
     graphPath::String
+    keyed::Any                                  # `graph` indexed by the atlas's keys (the extension's KeyedGraph)
 end
 
 WriterSet(name::AbstractString; kw...) = WriterSet([name]; kw...)
@@ -169,5 +175,8 @@ end
 "A keyword that names a file or a column, or is not given (`nothing`; an empty string counts as not given too)."
 const OptString = Union{Nothing,AbstractString}
 
-"Whether an [`OptString`](@ref) keyword was given."
+"A keyword that names one column or several (a vector), or is not given, as for [`OptString`](@ref)."
+const OptColumns = Union{OptString,AbstractVector{<:AbstractString}}
+
+"Whether an [`OptString`](@ref) or [`OptColumns`](@ref) keyword was given."
 isgiven(x) = x !== nothing && !isempty(x)

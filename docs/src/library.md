@@ -451,10 +451,15 @@ writerFields(ws) -> Vector{String}
 
 The writers, ready to evaluate, with their dual graph built once. `functions` is a vector of writer names (or one
 name). The graph is described by a CycleWalk TOML `config` (its `[plans]` table) and/or the keywords, which
-override it: `graph` (the dual-graph JSON), `pop_col`, `node_col` (the column the districting keys use) and the
-geometry columns some writers need. The partisan writers `get_partisan_margins` and `get_partisan_seats` need
+override it: `graph` (the dual-graph JSON), `pop_col`, `node_col` (the column the districting keys use, or for a
+multiscale atlas the vector of them, coarsest first, e.g. `["county", "prec_id"]`) and the geometry columns some
+writers need. The partisan writers `get_partisan_margins` and `get_partisan_seats` need
 `vote_cols`, a vector of `(votes1, votes2)` column pairs; each pair gives a field
 `<writer>_<votes1>_<votes2>`. `writerFields` lists the fields in order.
+
+The writers see only the graph of the finest units. With several key columns, `get_log_spanning_trees`,
+`get_log_spanning_forests` and `get_log_linking_edges` therefore differ from what a multiscale sampler records
+under the same name, which counts only what respects the levels; building a `WriterSet` with one of these warns.
 
 ### `addMapData`
 

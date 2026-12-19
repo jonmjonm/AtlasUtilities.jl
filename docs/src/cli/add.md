@@ -45,7 +45,7 @@ mapatlas add get_isoperimetric_scores examples/cycleWalk_ct_slice.jsonl.gz out.j
 ```
 
 The graph columns are: `--pop-col` (population), `--node-col` (the node id column
-that districting keys use), `--area-col`, `--border-col` (node border length),
+that districting keys use, or several: see [Multiscale atlases](#Multiscale-atlases)), `--area-col`, `--border-col` (node border length),
 `--edge-perimeter-col` (shared-edge perimeter), and `--node-data` (a
 comma-separated list of extra node attributes to keep). From a `--config`, these
 come from the `[plans]` keys `pop_col`, `geo_units`, `area_col`,
@@ -85,6 +85,26 @@ The output atlas's header records an
 `"added map data"` provenance entry (visible in `mapatlas info`) listing the added
 fields, the graph used, and the date; adding fields does not change the map data
 type (`Dict{String,Any}`), so the atlas stays readable by any existing reader.
+
+### Multiscale atlases
+
+In a multiscale atlas a districting key is a whole county, `("GASTON",)`, or a precinct within one,
+`("GASTON", "04")`. Give `--node-col` every key column, coarsest first, separated by commas:
+
+```bash
+mapatlas add get_partisan_seats Atlas1.jsonl.gz Atlas2.jsonl.gz \
+  --graph NC_pct21.json --pop-col pop2020cen --node-col county,prec_id \
+  --vote-cols "G20_PR_D,G20_PR_R"
+```
+
+`mapatlas info` shows the columns as `levels in graph`; in a `--config` they are the `geo_units`. The columns
+together must name each node of the graph once. Precinct names often repeat from county to county, so
+`--node-col prec_id` alone is an error that says so.
+
+The writers see only the graph of the finest units. For three of them, `get_log_spanning_trees`,
+`get_log_spanning_forests` and `get_log_linking_edges`, the value therefore differs from the one a multiscale
+sampler (MetropolizedForestRecom) records under the same name, which counts only what respects the levels.
+`mapatlas` prints a warning when you ask for one of these with several key columns.
 
 ### Partisan writers (vote margins / seats)
 

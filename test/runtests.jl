@@ -294,6 +294,7 @@ end
 # CycleWalk (the process extension). addTests.jl imports it and defines CWExt, which later files use.
 include("process/addTests.jl")
 include("process/writersTests.jl")
+include("process/multiscaleWritersTests.jl")     # uses writersTests.jl's helpers
 include("process/extractWritersTests.jl")
 include("process/parallelWritersTests.jl")
 include("process/pargzipWritersTests.jl")

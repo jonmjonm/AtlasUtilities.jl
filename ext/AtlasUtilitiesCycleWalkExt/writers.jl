@@ -187,11 +187,12 @@ Build the `GraphSpec` from an optional CycleWalk TOML `config` (its `[plans]`
 table: `map_directory`/`map_file`, `pop_col`, `geo_units`, `area_col`,
 `node_border_col`, `edge_perimeter_col`, `node_data`), then apply the keyword
 overrides -- any one given (not `nothing` or empty) replaces the corresponding TOML value, so the
-keywords can also stand alone with no TOML at all. `caller` names the function in the error messages.
+keywords can also stand alone with no TOML at all. `node_col` is one column or, for a multiscale atlas, a vector
+of them, coarsest first, like `geo_units`. `caller` names the function in the error messages.
 """
 function resolveGraphSpec(caller::AbstractString = "loadGraph";
                           config::OptString = nothing, graph::OptString = nothing,
-                          pop_col::OptString = nothing, node_col::OptString = nothing,
+                          pop_col::OptString = nothing, node_col::OptColumns = nothing,
                           area_col::OptString = nothing, border_col::OptString = nothing,
                           edge_perimeter_col::OptString = nothing,
                           node_data::AbstractVector{<:AbstractString} = String[])
@@ -221,7 +222,7 @@ function resolveGraphSpec(caller::AbstractString = "loadGraph";
     # Keyword overrides (a given keyword wins over / fills in the TOML).
     isgiven(graph)              && (path = String(graph))
     isgiven(pop_col)            && (pc = String(pop_col))
-    isgiven(node_col)           && (levels = [String(node_col)])
+    isgiven(node_col)           && (levels = node_col isa AbstractString ? [String(node_col)] : String.(node_col))
     isgiven(area_col)           && (ac = String(area_col))
     isgiven(border_col)         && (bc = String(border_col))
     isgiven(edge_perimeter_col) && (ec = String(edge_perimeter_col))
@@ -233,6 +234,7 @@ function resolveGraphSpec(caller::AbstractString = "loadGraph";
                            "the config.")
     isempty(levels) && error("$caller: no node column; pass node_col = <column>, or [plans].geo_units in " *
                              "the config.")
+    any(isempty, levels) && error("$caller: node_col = $(repr(levels)) names an empty column.")
 
     # Make sure the graph keeps the columns the reconstruction and functions need.
     union!(nd, Set(levels))
@@ -243,13 +245,49 @@ function resolveGraphSpec(caller::AbstractString = "loadGraph";
     return GraphSpec(path, pc, levels, ac, bc, ec, nd)
 end
 
-"""Build the CycleWalk dual graph described by `spec`."""
-function buildGraph(spec::GraphSpec)
-    return Graph(spec.path, spec.pop_col, spec.levels;
-                 inc_node_data = spec.node_data,
-                 area_col = spec.area_col,
-                 node_border_col = spec.node_border_col,
-                 edge_perimeter_col = spec.edge_perimeter_col)
+"""
+    buildGraph(spec, caller = "loadGraph") -> MultiLevelGraph
+
+Build the CycleWalk dual graph described by `spec`, after checking that its levels name every node, each once (see
+[`checkNodeKeys`](@ref)). `caller` names the function in the error messages.
+"""
+function buildGraph(spec::GraphSpec, caller::AbstractString = "loadGraph")
+    base = BaseGraph(spec.path, spec.pop_col;
+                     inc_node_data = spec.node_data,
+                     area_col = spec.area_col,
+                     node_border_col = spec.node_border_col,
+                     edge_perimeter_col = spec.edge_perimeter_col)
+    checkNodeKeys(base, spec, caller)
+    return Graph(base, spec.levels)
+end
+
+"The key of a node with attributes `attributes` in an atlas's districtings, over the columns `levels`."
+nodeKey(attributes, levels) = Tuple(string(attributes[l]) for l in levels)
+
+"""
+    checkNodeKeys(base, spec, caller)
+
+Raise an error meant for the user if a column of `spec.levels` is missing from the graph, or if two nodes have the
+same key over them: typically a precinct column whose values repeat from county to county, given without the county.
+"""
+function checkNodeKeys(base::BaseGraph, spec::GraphSpec, caller::AbstractString)
+    levels, file = spec.levels, basename(spec.path)
+    for l in levels
+        all(a -> haskey(a, l), base.node_attributes) ||
+            error("$caller: the nodes of \"$file\" do not all have the node column \"$l\".")
+    end
+    counts = Dict{Tuple{Vararg{String}},Int}()
+    for a in base.node_attributes
+        key = nodeKey(a, levels)
+        counts[key] = get(counts, key, 0) + 1
+    end
+    length(counts) == base.num_nodes && return nothing
+    n, key = maximum((n, key) for (key, n) in counts)
+    shown(x) = length(x) == 1 ? repr(only(x)) : "[" * join(repr.(x), ", ") * "]"
+    error("$caller: node_col = $(shown(levels)) does not identify the nodes of \"$file\": $n nodes have the key " *
+          "$(shown(key)). Give every column the atlas's keys use, coarsest first" *
+          (length(levels) == 1 ? ", e.g. node_col = $(shown(["county"; levels])) for units named within counties." :
+                                 "; together they must name each node once."))
 end
 
 loadGraph(; kw...) = buildGraph(resolveGraphSpec("loadGraph"; kw...))
@@ -312,27 +350,72 @@ function writeHeaderWithProvenance(Atlas1::AbstractString, Atlas2::AbstractStrin
 end
 
 # ---------------------------------------------------------------------------
+# The graph, indexed by the atlas's keys
+# ---------------------------------------------------------------------------
+
+"""
+    KeyedGraph(graph; general = true)
+
+A CycleWalk `graph` with what evaluating writers on a map needs, worked out once per run instead of once per map:
+
+- `nodesOf`: the finest nodes each districting key covers, for the keys of every level: `("GASTON", "04")` is one
+  precinct, `("GASTON",)` all of that county's.
+- `flat` and `flatKeys`, for the general path (omitted with `general = false`): CycleWalk's `LinkCutPartition` takes
+  only a one-level graph, so a graph with several levels gets a one-level copy, whose node `i` has the one-part key
+  `flatKeys[i]`, its levels joined. The nodes are in the same order, with the same attributes and edges. A one-level
+  graph is its own `flat`, and its maps need no translation (`flatKeys` is empty).
+"""
+struct KeyedGraph
+    graph::Graph
+    nodesOf::Dict{Tuple{Vararg{String}},Vector{Int}}
+    flat::Union{Nothing,Graph}
+    flatKeys::Vector{Tuple{String}}
+end
+
+function KeyedGraph(graph::Graph; general::Bool = true)
+    attributes = graph.graphs_by_level[end].node_attributes
+    nodesOf = Dict{Tuple{Vararg{String}},Vector{Int}}()
+    for (ni, a) in enumerate(attributes)
+        key = nodeKey(a, graph.levels)
+        for L in eachindex(key)
+            push!(get!(Vector{Int}, nodesOf, key[1:L]), ni)
+        end
+    end
+    general || return KeyedGraph(graph, nodesOf, nothing, Tuple{String}[])
+    length(graph.levels) == 1 && return KeyedGraph(graph, nodesOf, graph, Tuple{String}[])
+    flatKeys = [(join(nodeKey(a, graph.levels), FLAT_SEP),) for a in attributes]
+    return KeyedGraph(graph, nodesOf, flatGraph(graph, flatKeys), flatKeys)
+end
+
+# Joins a key's parts into one: a control character, so that no two keys join to the same text.
+const FLAT_SEP = '\x1f'
+
+"The one-level copy of `graph` in which node `i` has the key `flatKeys[i]`. `graph` is not changed."
+function flatGraph(graph::Graph, flatKeys)
+    base = graph.graphs_by_level[end]
+    col = join(graph.levels, FLAT_SEP)
+    attributes = [merge(a, Dict{String,Any}(col => only(k))) for (a, k) in zip(base.node_attributes, flatKeys)]
+    flatBase = BaseGraph((f === :node_attributes ? attributes : getfield(base, f) for f in fieldnames(BaseGraph))...)
+    return Graph(flatBase, [col])
+end
+
+# ---------------------------------------------------------------------------
 # District-label alignment
 # ---------------------------------------------------------------------------
 
 """
-    labelPermutation(partition, m) -> Vector{Int}
+    labelPermutation(partition, node_to_dist, m) -> Vector{Int}
 
 The permutation `σ` for which reconstructed-district `j` is the same set of nodes
 as the map's own districting label `σ[j]`. `LinkCutPartition` numbers districts by
 its internal root-discovery order, which need not match the labels stored in the
-map's districting, so this recovers the correspondence. Node naming here mirrors
-CycleWalk's own `get_node_map` (`partition.graph.node_attributes[ni][node_col]`),
-so the keys line up with the districting keys the atlas was written with.
+map's districting, so this recovers the correspondence, from `node_to_dist`, the map's
+label of each node (see [`nodeToDist`](@ref)).
 """
-function labelPermutation(partition, m)
-    d = partition.num_dists
-    graph = partition.graph
-    col = partition.node_col
-    σ = zeros(Int, d)
-    for ni in 1:graph.num_nodes
-        key = (string(graph.node_attributes[ni][col]),)
-        σ[partition.node_to_dist[ni]] = m.districting[key]
+function labelPermutation(partition, node_to_dist::Vector{Int}, m)
+    σ = zeros(Int, partition.num_dists)
+    for (ni, label) in enumerate(node_to_dist)
+        σ[partition.node_to_dist[ni]] = label
     end
     any(iszero, σ) && error("could not align reconstructed districts " *
                             "with map \"$(m.name)\"'s districting labels.")
@@ -367,7 +450,7 @@ end
 # tree per district and loading it into a link-cut / splay-tree structure, ~56% of
 # per-map cost) AND the `MultiLevelPartition` (building per-district subgraphs,
 # vmaps, populations and cross-district edges, ~32%). Instead we resolve each finest
-# node straight to its districting label with `coverLabel` (from relabel.jl) and call
+# node straight to its districting label with `nodeToDist` and call
 # the writer on that `node_to_dist` plus the finest `BaseGraph`. This reproduces the
 # `LinkCutPartition` path (to machine precision) while building no partition at all.
 #
@@ -393,35 +476,37 @@ fast method, so the whole request can take `evalWritersTreeless`."""
 allTreeless(fns) = all(hasFastMethod(f) for (_, f) in fns)
 
 """
-    nodeToDist(g, m) -> (base_graph, node_to_dist, num_dists)
+    nodeToDist(g::KeyedGraph, m) -> (base_graph, node_to_dist, num_dists)
 
 Resolve map `m`'s districting to an integer node-to-district vector on graph `g`
-WITHOUT building a `MultiLevelPartition` or `LinkCutPartition`. Each finest
-`BaseGraph` node is mapped to its district straight from `m.districting` via
-`coverLabel`, which matches the node's level-value tuple (over `g.levels`) against
-the districting keys -- so a coarse districting key (e.g. a whole county) covers all
-of its finest units, exactly as `relabel.jl` resolves multiscale maps. `coverLabel`
-returns the districting's own label, so `node_to_dist` is already in the map's
-district numbering and needs no realignment.
+WITHOUT building a `MultiLevelPartition` or `LinkCutPartition`. Each districting key
+gives its label to the finest `BaseGraph` nodes it covers (`g.nodesOf`), a whole county's
+key to all of its precincts; where keys of two levels cover a node, the finer one wins, as in
+relabel.jl's `coverLabel`. The labels are the districting's own, so `node_to_dist` is already
+in the map's district numbering and needs no realignment.
 
 Returns the finest `BaseGraph`, the `node_to_dist` vector (indexed by base-graph node
 order, matching the graph's vertices), and the district count (the largest label; a
 districting partitions all nodes into contiguously-numbered, nonempty districts, so
 this is the number of districts).
 """
-function nodeToDist(g, m)
-    base   = g.graphs_by_level[end]          # finest BaseGraph
-    levels = g.levels
-    n2d    = Vector{Int}(undef, base.num_nodes)
-    for ni in 1:base.num_nodes
-        key = Tuple(string(base.node_attributes[ni][lev]) for lev in levels)
-        n2d[ni] = coverLabel(m.districting, key)
+function nodeToDist(g::KeyedGraph, m)
+    base  = g.graph.graphs_by_level[end]     # finest BaseGraph
+    n2d   = zeros(Int, base.num_nodes)
+    depth = zeros(Int, base.num_nodes)       # the level of the key that labeled each node, 0 for none yet
+    for (key, label) in m.districting
+        L = length(key)
+        for ni in get(g.nodesOf, key, ())
+            L > depth[ni] && (n2d[ni] = label; depth[ni] = L)
+        end
     end
+    ni = findfirst(iszero, depth)
+    ni === nothing || coverLabel(m.districting, nodeKey(base.node_attributes[ni], g.graph.levels))   # its error
     return (base, n2d, maximum(n2d))
 end
 
 """
-    evalWritersTreeless(g, m, fns) -> Dict{String,Any}
+    evalWritersTreeless(g::KeyedGraph, m, fns) -> Dict{String,Any}
 
 Fast path of [`evalWriters`](@ref): every writer in `fns` must provide the
 partition-free method (see `hasFastMethod`). Resolves the districting to
@@ -429,7 +514,7 @@ partition-free method (see `hasFastMethod`). Resolves the districting to
 `f(node_to_dist, base_graph, num_dists)`. The result is already in the map's district
 numbering, so no realignment is needed. Returns `desc => value`.
 """
-function evalWritersTreeless(g, m, fns)
+function evalWritersTreeless(g::KeyedGraph, m, fns)
     base, n2d, d = nodeToDist(g, m)
     out = Dict{String,Any}()
     for (desc, f) in fns
@@ -439,7 +524,7 @@ function evalWritersTreeless(g, m, fns)
 end
 
 """
-    evalWritersLCP(g, m, fns) -> Dict{String,Any}
+    evalWritersLCP(g::KeyedGraph, m, fns) -> Dict{String,Any}
 
 General (always-correct) path of [`evalWriters`](@ref): reconstruct `m`'s partition
 on graph `g` exactly as CycleWalk does at startup (`MultiLevelPartition(g,
@@ -447,10 +532,15 @@ districting)` -> `LinkCutPartition`) and evaluate `f(partition)` the way CycleWa
 `output` does, realigning per-district results onto the map's districting labels.
 The partition is rebuilt once and all functions share it; the statistics depend only
 on the districting, not on the random spanning tree, so the default RNG is fine.
+
+On a graph with several levels the partition is built on its one-level copy (see [`KeyedGraph`](@ref)), with the
+map's districting written out for every finest node.
 """
-function evalWritersLCP(g, m, fns)
-    partition = LinkCutPartition(MultiLevelPartition(g, m.districting))
-    σ = labelPermutation(partition, m)
+function evalWritersLCP(g::KeyedGraph, m, fns)
+    _, n2d, _ = nodeToDist(g, m)
+    districting = isempty(g.flatKeys) ? m.districting : Districting(k => l for (k, l) in zip(g.flatKeys, n2d))
+    partition = LinkCutPartition(MultiLevelPartition(g.flat, districting))
+    σ = labelPermutation(partition, n2d, m)
     out = Dict{String,Any}()
     for (desc, f) in fns
         out[desc] = alignResult(f(partition), σ)
@@ -459,7 +549,7 @@ function evalWritersLCP(g, m, fns)
 end
 
 """
-    evalWriters(g, m, fns; treeless = allTreeless(fns)) -> Dict{String,Any}
+    evalWriters(g::KeyedGraph, m, fns; treeless = allTreeless(fns)) -> Dict{String,Any}
 
 Evaluate each CycleWalk writer function in `fns` (a vector of `(desc, f)` pairs) on
 map `m`, returning `desc => value` with entry `i` describing district `i` of the
@@ -473,7 +563,7 @@ always-correct [`evalWritersLCP`](@ref) (which realigns per-district results via
 decision depends only on `fns`, so the drivers resolve it once per run and pass it in;
 callers may omit it. Shared by `addMapData`, `computeWriters`, `extractMapData` and `mapDataHistograms`.
 """
-evalWriters(g, m, fns; treeless::Bool = allTreeless(fns)) =
+evalWriters(g::KeyedGraph, m, fns; treeless::Bool = allTreeless(fns)) =
     treeless ? evalWritersTreeless(g, m, fns) : evalWritersLCP(g, m, fns)
 
 # ---------------------------------------------------------------------------
@@ -482,7 +572,7 @@ evalWriters(g, m, fns; treeless::Bool = allTreeless(fns)) =
 
 function WriterSet(functions::AbstractVector{<:AbstractString};
                    config::OptString = nothing, graph::OptString = nothing, pop_col::OptString = nothing,
-                   node_col::OptString = nothing, area_col::OptString = nothing, border_col::OptString = nothing,
+                   node_col::OptColumns = nothing, area_col::OptString = nothing, border_col::OptString = nothing,
                    edge_perimeter_col::OptString = nothing,
                    node_data::AbstractVector{<:AbstractString} = String[],
                    vote_cols::AbstractVector = Tuple{String,String}[])
@@ -495,10 +585,31 @@ function WriterSet(functions::AbstractVector{<:AbstractString};
     spec = resolveGraphSpec("WriterSet"; config, graph, pop_col, node_col, area_col, border_col,
                             edge_perimeter_col, node_data)
     union!(spec.node_data, Set(voteColumns(vote_cols)))      # the partisan writers read the vote columns
-    return WriterSet(buildGraph(spec), writers, allTreeless(writers), spec.path)
+    treeless = allTreeless(writers)
+    g = KeyedGraph(buildGraph(spec, "WriterSet"); general = !treeless)
+    warnFlatCounts(writers, spec.levels)
+    return WriterSet(g.graph, writers, treeless, spec.path, g)
 end
 
-computeWriters(ws::WriterSet, m::Map) = evalWriters(ws.graph, m, ws.writers; treeless = ws.treeless)
+# From a graph already built, whose keys are indexed here.
+WriterSet(graph::Graph, writers, treeless::Bool, graphPath) =
+    WriterSet(graph, writers, treeless, graphPath, KeyedGraph(graph; general = !treeless))
+
+# The writers whose value on a graph with several levels is not the one a multiscale sampler
+# (MetropolizedForestRecom) means by the same name, which counts only the trees, or the linking edges, that respect
+# the levels.
+const FLAT_COUNTS = Set(["get_log_spanning_trees", "get_log_spanning_forests", "get_log_linking_edges"])
+
+"Warn, if `writers` has any of `FLAT_COUNTS` and the graph several levels, that they ignore the levels."
+function warnFlatCounts(writers, levels)
+    flat = [desc for (desc, _) in writers if desc in FLAT_COUNTS]
+    (length(levels) == 1 || isempty(flat)) && return nothing
+    @warn "$(join(flat, ", ")): computed on the graph of the finest units, ignoring the levels " *
+          "$(join(levels, ", ")). A multiscale sampler's value of the same name respects them, so the two differ."
+    return nothing
+end
+
+computeWriters(ws::WriterSet, m::Map) = evalWriters(ws.keyed, m, ws.writers; treeless = ws.treeless)
 
 function computeWriters(ws::WriterSet, maps::AbstractVector{<:Map}; cores::Int = Threads.nthreads())
     out = Vector{Dict{String,Any}}(undef, length(maps))
@@ -517,7 +628,7 @@ computeWriters(ws::WriterSet, source::Union{AbstractString,Atlas}; cores::Int = 
 
 function writerSubset(ws::WriterSet, fields)
     fns = [(n, f) for (n, f) in ws.writers if n in fields]
-    return WriterSet(ws.graph, fns, allTreeless(fns), ws.graphPath)
+    return WriterSet(ws.graph, fns, allTreeless(fns), ws.graphPath, ws.keyed)
 end
 
 # ---------------------------------------------------------------------------
@@ -529,7 +640,7 @@ function addMapData(src::AbstractString, dst::AbstractString, ws::WriterSet;
                     keep_partial::Bool = false)
     fns = ws.writers
     treeless = ws.treeless      # fast-path decision depends only on fns; resolved once
-    g = ws.graph
+    g = ws.keyed
 
     # Start dst with src's header plus a provenance stamp (the actual field names, so
     # expanded partisan fields are recorded), then append maps to it. For .gz output,

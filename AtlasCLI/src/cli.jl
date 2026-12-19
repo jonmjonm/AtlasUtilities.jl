@@ -37,6 +37,8 @@ function cliMessage(msg::AbstractString, command::AbstractString)
     # The command takes the vote pairs as one string, so its format differs from the library's.
     out = replace(out, "vote_cols = [(\"votes1\", \"votes2\"), ...]" =>
                        "--vote-cols \"votes1,votes2\" (one or more `;`-separated pairs)")
+    # Likewise the key columns: `node_col = ["county", "prec"]` is `--node-col county,prec`.
+    out = replace(out, r"\bnode_col = \[[^\]]*\]" => s -> "--node-col " * replace(s[13:(end - 1)], "\"" => "", ", " => ","))
     out = replace(out, r"\b([a-z][a-z0-9_]*) = true\b" => s -> get(KEYWORD_FLAGS, s[1:(end - 7)], s))
     out = replace(out, r"\b([a-z][a-z0-9_]*) = " => s -> haskey(KEYWORD_FLAGS, s[1:(end - 3)]) ?
                                                          KEYWORD_FLAGS[s[1:(end - 3)]] * " " : s)
@@ -71,8 +73,9 @@ printBoth(msg) = (println(msg); println(stderr, msg))
 The `WriterSet` of `mapatlas add`'s arguments, or of `--add`: the writer names and every flag are strings as given
 on the command line (an empty flag is unset).
 """
-cliWriterSet(functions::AbstractString; node_data::AbstractString = "", vote_cols::AbstractString = "", kw...) =
-    WriterSet(parseFunctionNames(functions); node_data = parseNodeData(node_data),
+cliWriterSet(functions::AbstractString; node_col::AbstractString = "", node_data::AbstractString = "",
+             vote_cols::AbstractString = "", kw...) =
+    WriterSet(parseFunctionNames(functions); node_col = parseNodeCol(node_col), node_data = parseNodeData(node_data),
               vote_cols = parseVotePairs(vote_cols), kw...)
 
 "Print what `extractScripts` did, as `mapatlas info --extract-script` reports it."

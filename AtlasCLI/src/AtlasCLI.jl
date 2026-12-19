@@ -243,7 +243,8 @@ Add CycleWalk pushable writer function(s) (e.g. `get_log_spanning_trees`) to eve
   `area_col`, `node_border_col`, `edge_perimeter_col`, `node_data`).
 - `--graph <graph.json>`: dual-graph JSON (overrides the TOML path).
 - `--pop-col <col>`: population column.
-- `--node-col <col>`: node id column (the districting key column).
+- `--node-col <cols>`: node id column (the districting key column), or for a multiscale atlas all of its key
+  columns, coarsest first, separated by commas (e.g. `county,prec_id`).
 - `--area-col <col>`: node area column.
 - `--border-col <col>`: node border-length column.
 - `--edge-perimeter-col <col>`: shared-edge perimeter column.
@@ -295,7 +296,8 @@ Write each map-data field of atlas Atlas1 to its own CSV (one row per map: the m
 - `--config <param.toml>`: CycleWalk TOML supplying the graph (for `--add`).
 - `--graph <graph.json>`: dual-graph JSON (overrides the TOML path).
 - `--pop-col <col>`: population column.
-- `--node-col <col>`: node id column (the districting key column).
+- `--node-col <cols>`: node id column (the districting key column), or for a multiscale atlas all of its key
+  columns, coarsest first, separated by commas (e.g. `county,prec_id`).
 - `--area-col <col>`: node area column.
 - `--border-col <col>`: node border-length column.
 - `--edge-perimeter-col <col>`: shared-edge perimeter column.
@@ -366,7 +368,8 @@ Like `extract-map-data`, but instead of writing per-map CSV rows, accumulate the
 - `--config <param.toml>`: CycleWalk TOML supplying the graph (for `--add`).
 - `--graph <graph.json>`: dual-graph JSON (overrides the TOML path).
 - `--pop-col <col>`: population column.
-- `--node-col <col>`: node id column (the districting key column).
+- `--node-col <cols>`: node id column (the districting key column), or for a multiscale atlas all of its key
+  columns, coarsest first, separated by commas (e.g. `county,prec_id`).
 - `--area-col <col>`: node area column.
 - `--border-col <col>`: node border-length column.
 - `--edge-perimeter-col <col>`: shared-edge perimeter column.
