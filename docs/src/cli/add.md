@@ -35,8 +35,16 @@ Because a CycleWalk atlas stores only districtings (not the graph), the **dual
 graph the atlas was sampled on must be supplied** so each map's partition can be
 rebuilt. Give it either as a CycleWalk TOML config (its `[plans]` table provides
 the graph path and column names) or with explicit column flags — or a mix, where
-a flag overrides / fills in the TOML. From a clone, with the Connecticut example
-(it already has this field, hence `--overwrite`):
+a flag overrides / fills in the TOML. From a clone, with the North Carolina example:
+
+```bash
+mapatlas add get_log_spanning_trees examples/atlas_ordered.jsonl.gz out.jsonl.gz \
+  --graph Data/NC_pct21.json --pop-col pop2020cen
+```
+
+The columns that name the graph's nodes are read from this atlas. The Connecticut example does not record them, so
+they are given with `--node-col` (see [Key columns](#Key-columns)). This example uses a writer that needs
+geometry columns, and passes `--overwrite` because the atlas already has the field:
 
 ```bash
 mapatlas add get_isoperimetric_scores examples/cycleWalk_ct_slice.jsonl.gz out.jsonl.gz \
@@ -45,18 +53,13 @@ mapatlas add get_isoperimetric_scores examples/cycleWalk_ct_slice.jsonl.gz out.j
 ```
 
 The graph columns are: `--pop-col` (population), `--node-col` (the node id column
-that districting keys use, or several: see [Multiscale atlases](#Multiscale-atlases)),
+that districting keys use, or several: see [Key columns](#Key-columns)),
 `--area-col`, `--border-col` (node border length),
 `--edge-perimeter-col` (shared-edge perimeter), and `--node-data` (a
 comma-separated list of extra node attributes to keep). From a `--config`, these
 come from the `[plans]` keys `pop_col`, `geo_units`, `area_col`,
 `node_border_col`, `edge_perimeter_col`, and `node_data`, with the graph path
 built from `map_directory` + `map_file`.
-
-Without `--node-col` or `geo_units`, the node id columns are the ones the atlas itself records, shown by
-`mapatlas info` as `levels in graph`. Older CycleWalk atlases, like the Connecticut example, do not record them. If
-you give columns that differ from the recorded ones, yours are used, with a warning: the graph may have another name
-for the same ids.
 
 A flag overrides / fills in the same key from `--config`, so you can start from a
 run's TOML and swap in just the piece that's different — e.g. reuse `param.toml`'s
@@ -101,19 +104,37 @@ The output atlas's header records an
 fields, the graph used, and the date; adding fields does not change the map data
 type (`Dict{String,Any}`), so the atlas stays readable by any existing reader.
 
+### Key columns
+
+The key columns are the columns of the graph that the atlas's districting keys use: one, such as `NAME`, or a county
+and a precinct column. Many atlases record them, and `mapatlas info` shows them as `levels in graph`:
+
+```
+  levels in graph      : ["county", "prec_id"]
+```
+
+If the line is there, leave out `--node-col` (and a config's `geo_units`): the columns are read from the atlas. Older
+CycleWalk atlases, like the Connecticut example, do not record them. For those give every key column, coarsest first,
+separated by commas: `--node-col NAME`, or `--node-col county,prec_id`. In a `--config` they are the `geo_units`.
+
+If you give columns that differ from the recorded ones, yours are used, with a warning: the graph may have another
+name for the same ids. The columns together must name each node of the graph once. Precinct names often repeat from
+county to county, so `--node-col prec_id` alone is an error that says so.
+
+The same holds for the graphs given to `mapatlas relabel` and the `extract` commands, and for the geometry given to
+[`mapatlas view` and `mapatlas movie`](view.md), where the flag is `--key` (and there is no warning).
+
 ### Multiscale atlases
 
 In a multiscale atlas a districting key is a whole county, `("GASTON",)`, or a precinct within one,
-`("GASTON", "04")`. The atlas usually records both columns, so there is nothing to add to the command:
+`("GASTON", "04")`. The atlas usually records both [key columns](#Key-columns), so there is nothing to add to the command:
 
 ```bash
 mapatlas add get_partisan_seats Atlas1.jsonl.gz Atlas2.jsonl.gz \
   --graph NC_pct21.json --pop-col pop2020cen --vote-cols "G20_PR_D,G20_PR_R"
 ```
 
-Otherwise give `--node-col` every key column, coarsest first, separated by commas: `--node-col county,prec_id`. In a
-`--config` they are the `geo_units`. The columns together must name each node of the graph once. Precinct names often repeat from county to county, so
-`--node-col prec_id` alone is an error that says so.
+Otherwise give both: `--node-col county,prec_id`.
 
 The counts of spanning trees, and of the edges linking the districts, come in two kinds:
 

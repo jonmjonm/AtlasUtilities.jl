@@ -10,7 +10,7 @@ The `mapatlas` command for redistricting **Atlas** files (see the
 mapatlas info run.jsonl.gz                                   # header and parameters
 mapatlas relabel run.jsonl.gz relabeled.jsonl.gz             # consistent district labels
 mapatlas extract-map-data relabeled.jsonl.gz                 # one CSV per data field
-mapatlas view run.jsonl.gz --geo precincts.zip --key county,prec_id --open   # browse the maps
+mapatlas view run.jsonl.gz --geo precincts.zip --open        # browse the maps
 ```
 
 Run `mapatlas --help` or `mapatlas <subcommand> --help` for the options.
