@@ -6,16 +6,31 @@ Write a web page that shows the maps of an atlas one at a time. The page is a si
 current web browser and nothing else, so it can be made on a cluster, copied home and opened, or sent to someone.
 
 ```sh
+mapatlas view run.jsonl.gz --geo precincts.zip --open
+```
+
+The columns of the geometry that name the precincts are read from the atlas. If it does not record them (see
+[Key columns](add.md#Key-columns)), or the geometry has other names for them, give them with `--key`:
+
+```sh
 mapatlas view run.jsonl.gz --geo precincts.zip --key county,prec_id --open
 mapatlas view grid.jsonl.gz --geo Data/grid_graph_10_by_10.json --key node_name -o grid.html
 ```
 
-From a clone of the repository, with the example atlases and the geometry in `Data/`, for Connecticut and North
-Carolina:
+Two examples to run from the top folder of a clone of the repository, which has the atlases in `examples/` and the
+Connecticut shapefile in `Data/`. The North Carolina atlas records its key columns. Its shapefile (21 MB) is not in the
+repository, so the `curl` command downloads it into `Data/` first:
+
+```sh
+curl -L -o Data/northCarolinaPrecinct2021.zip \
+  https://sites.math.duke.edu/~jonm/Redistricting/Atlas/NC/ShapeFile/northCarolinaPrecinct2021.zip
+mapatlas view examples/atlas_ordered.jsonl.gz --geo Data/northCarolinaPrecinct2021.zip -o nc.html --open
+```
+
+The Connecticut atlas does not record them, so it needs `--key`:
 
 ```sh
 mapatlas view examples/cycleWalk_ct_slice.jsonl.gz --geo Data/shapefile_CT.zip --key NAME -o ct.html --open
-mapatlas view examples/atlas_ordered.jsonl.gz --geo Data/northCarolinaPrecinct2021.zip -o nc.html --open
 ```
 
 `--geo` is a shapefile (`.shp`, or a `.zip` holding one) or a node-link graph JSON whose nodes have `x_location` and
@@ -39,7 +54,7 @@ Without `-o` the page is written beside the atlas as `<atlas>.view.html`.
 ### Serving a large atlas: `--serve`
 
 ```sh
-mapatlas view run.jsonl.gz --geo precincts.zip --key county,prec_id --serve --open
+mapatlas view run.jsonl.gz --geo precincts.zip --serve --open
 ```
 
 Nothing is written. The command serves the same page from your computer, shows maps as soon as the first are read,
@@ -51,8 +66,8 @@ The server listens on 127.0.0.1 only, and the address printed carries a random t
 nothing. To look at an atlas on another machine, run the command there with a fixed port and forward it:
 
 ```sh
-mapatlas view run.jsonl.gz --geo precincts.zip --key county,prec_id --serve --port 8765   # on the other machine
-ssh -L 8765:127.0.0.1:8765 thathost                                                        # on yours
+mapatlas view run.jsonl.gz --geo precincts.zip --serve --port 8765   # on the other machine
+ssh -L 8765:127.0.0.1:8765 thathost                                  # on yours
 ```
 
 then open the address the command printed. The installed `mapatlas view` uses 4 threads unless
@@ -63,15 +78,17 @@ then open the address the command printed. The installed `mapatlas view` uses 4 
 Make a movie of the maps of an atlas, one map per frame, as `.mp4` or `.gif`.
 
 ```sh
-mapatlas movie run.jsonl.gz --geo precincts.zip --key county,prec_id --range 1:500 -o run.mp4
-mapatlas movie run.jsonl.gz --geo precincts.zip --key county,prec_id --every 20 --show get_log_spanning_forests
+mapatlas movie run.jsonl.gz --geo precincts.zip --range 1:500 -o run.mp4
+mapatlas movie run.jsonl.gz --geo precincts.zip --every 20 --show get_log_spanning_forests
 ```
 
-For the example atlases, from a clone of the repository:
+As for `mapatlas view`, `--key` is needed only if the atlas does not record its key columns or the geometry has other
+names for them. For the example atlases, from a clone of the repository (with the North Carolina shapefile downloaded
+as [above](#mapatlas-view)):
 
 ```sh
-mapatlas movie examples/cycleWalk_ct_slice.jsonl.gz --geo Data/shapefile_CT.zip --key NAME -o ct.mp4 --show get_log_spanning_forests
 mapatlas movie examples/atlas_ordered.jsonl.gz --geo Data/northCarolinaPrecinct2021.zip -o nc.mp4 --show get_log_spanning_forests
+mapatlas movie examples/cycleWalk_ct_slice.jsonl.gz --geo Data/shapefile_CT.zip --key NAME -o ct.mp4 --show get_log_spanning_forests
 ```
 
 The [ffmpeg](https://ffmpeg.org) it runs comes with the package (FFMPEG_jll), so nothing needs installing.

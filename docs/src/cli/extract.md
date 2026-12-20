@@ -41,6 +41,14 @@ same graph inputs as [`mapatlas add`](add.md#mapatlas-add):
 
 ```bash
 mapatlas extract-map-data run.jsonl.gz --add get_log_spanning_trees --config param.toml
+mapatlas extract-map-data examples/atlas_ordered.jsonl.gz \
+  --add get_log_spanning_trees --graph Data/NC_pct21.json --pop-col pop2020cen
+```
+
+The graph's key columns are read from the atlas. If it does not record them, as the Connecticut example does not, name
+them with `--node-col` (see [Key columns](add.md#Key-columns)):
+
+```bash
 mapatlas extract-map-data examples/cycleWalk_ct_slice.jsonl.gz \
   --add "get_partisan_seats" --vote-cols "G20PREDEM,G20PREREP" \
   --graph Data/CT_pct20.json --pop-col POP20 --node-col NAME
